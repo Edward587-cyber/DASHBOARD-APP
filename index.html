@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" href="favicon.png?v=2">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@500;600;700&display=swap">
 <style>
 :root {
   --font-anthropic-sans: "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -107,9 +107,11 @@ body.is-loading #dash-root .val, body.is-loading #dash-root .rp-chart, body.is-l
 
 /* ===== Tema "control center" ===== */
 :root {
-  --font-anthropic-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-  --font-anthropic-serif: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  /* Tipografi: teks utama & judul/menu = Plus Jakarta Sans; angka = Inter (digit tabular agar kolom lurus) */
+  --font-anthropic-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-heading: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  --font-anthropic-serif: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Inter", "Segoe UI", system-ui, sans-serif;
   /* Tema terang: latar putih, teks gelap kontras tinggi (WCAG AA), aksen biru PLN */
   --color-bg: #f4f6f9; --color-side: #ffffff; --color-panel: #ffffff; --color-panel-2: #f8fafc; --color-input: #ffffff; --color-hover: #f1f5f9;
   --color-fg: #1e293b; --color-fg-muted: #5b6878; --color-border-line: #e2e8f0;
@@ -285,7 +287,7 @@ body { background: var(--color-bg); }
 #dash-root .mg td { padding: 2px 4px; }
 #dash-root .mg input { padding: 5px 7px; font-family: var(--font-mono); }
 /* slide (selalu terang, 1280x720) */
-.sl { width: 1280px; height: 720px; background: linear-gradient(180deg, #ffffff 0%, #f3f8fe 100%); color: #1b2b40; font-family: "IBM Plex Sans", "Segoe UI", Arial, sans-serif; display: flex; flex-direction: column; position: relative; overflow: hidden; box-sizing: border-box; }
+.sl { width: 1280px; height: 720px; background: linear-gradient(180deg, #ffffff 0%, #f3f8fe 100%); color: #1b2b40; font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif; display: flex; flex-direction: column; position: relative; overflow: hidden; box-sizing: border-box; }
 .sl * { box-sizing: border-box; }
 .sl::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: linear-gradient(90deg, #0b2a5b, #1565c0 60%, #fbc02d); }
 .sl-top { display: flex; justify-content: space-between; align-items: flex-start; padding: 26px 44px 8px; }
@@ -445,6 +447,25 @@ body.terkunci #dash-root, body.terkunci .rp-shell { display: none !important; }
 .rp-keluar { margin: 18px 10px 8px; font: inherit; font-weight: 600; font-size: .9rem; color: var(--color-fg-muted); background: transparent; border: 1px solid var(--color-border-line); border-radius: 10px; padding: 9px 12px; cursor: pointer; text-align: left; }
 .rp-atur { margin: 0 10px 12px; font-size: .82rem; color: var(--color-fg-muted); }
 .rp-keluar:hover { color: var(--color-bad); border-color: var(--color-bad); }
+/* ---------- tipografi ---------- */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+#dash-root, .gb { font-feature-settings: "tnum" 1, "lnum" 1; }
+/* angka: Inter tabular */
+#dash-root .rp-kpi .val, #dash-root .rp-chip b, #dash-root .rp-table td, #dash-root .rp-clu .n, #dash-root .rp-donut .center-n, #dash-root .rp-gauge svg text,
+#dash-root .rp-pill, .rp-years button, .rp-klist button small, #dash-root .mt-item button b, #dash-root .rp-chart text {
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.01em; }
+#dash-root .rp-kpi .val { font-weight: 700; letter-spacing: -.02em; }
+#dash-root .rp-chip b { font-weight: 700; }
+#dash-root .rp-table td.l { font-family: var(--font-anthropic-sans); letter-spacing: 0; }
+/* judul & menu penting: Plus Jakarta Sans tebal */
+#dash-root .rp-head h1, #dash-root .rp-ch h3, .rp-brand-t, .rp-nav a, #dash-root .rp-sec > h2, #dash-root .rp-btn, #dash-root .rp-seg button, .rp-klist button b, .gb-card h1, .gb-card button {
+  font-family: var(--font-heading); }
+#dash-root .rp-head h1 { font-weight: 800; letter-spacing: -.02em; }
+#dash-root .rp-ch h3 { font-weight: 700; letter-spacing: -.01em; }
+.rp-brand-t { font-weight: 800; }
+.rp-nav a { font-weight: 600; }
+.rp-nav a.on { font-weight: 700; }
+#dash-root .rp-cap, #dash-root .rp-take { line-height: 1.5; }
 </style>
 </head>
 <body class="terkunci">
