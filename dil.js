@@ -144,8 +144,8 @@
     if (!map) {
       map = L.map(box, { preferCanvas: true, scrollWheelZoom: false, attributionControl: true });
       const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
-      L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: 'Peta &copy; Esri, HERE, Garmin, &copy; OpenStreetMap' }).addTo(map);
-      L.tileLayer(esri + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, pane: 'shadowPane' }).addTo(map);
+      L.tileLayer(esri + 'World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: 'Peta &copy; Esri, HERE, Garmin, &copy; OpenStreetMap' }).addTo(map);
+      L.tileLayer(esri + 'World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, pane: 'shadowPane' }).addTo(map);
     }
     if (layer) layer.remove();
     layer = L.layerGroup().addTo(map);
@@ -159,7 +159,7 @@
     const cells = Object.values(o).filter((c) => (S.status === 'belum' ? c.b : S.status === 'terganti' ? c.g : c.n) > 0);
     const val = (c) => (S.status === 'belum' ? c.b : S.status === 'terganti' ? c.g : c.n);
     const mx = d3.max(cells, val) || 1;
-    const color = d3.interpolateRgb('#f87171', '#34d399');
+    const color = d3.interpolateRgb('#dc2626', '#16a34a');
     cells.forEach((c) => {
       const v = val(c);
       const p = c.n ? c.g / c.n : 0;
@@ -288,7 +288,7 @@
   }
 
   // ---------- breakdown meter belum diganti per kelas umur ----------
-  const KELAS = [['0 – 5 tahun', '#34d399'], ['> 5 – 10 tahun', '#a3e635'], ['> 10 – 14 tahun', '#facc15'], ['> 14 – 20 tahun', '#fb923c'], ['> 20 tahun', '#f87171'], ['Tahun tidak tercatat', 'var(--cds-chart-muted)']];
+  const KELAS = [['0 – 5 tahun', '#16a34a'], ['> 5 – 10 tahun', '#65a30d'], ['> 10 – 14 tahun', '#ca8a04'], ['> 14 – 20 tahun', '#ea580c'], ['> 20 tahun', '#dc2626'], ['Tahun tidak tercatat', 'var(--cds-chart-muted)']];
   const BU = { pilih: 'Semua|Semua', status: 'belum' };
   const STATUS_BU = { belum: ['belum', 'belum diganti'], terganti: ['terganti', 'sudah diganti'], semua: ['jumlah', 'semua meter'] };
   function belumUmur() {
