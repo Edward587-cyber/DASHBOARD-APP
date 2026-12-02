@@ -13,6 +13,56 @@
   const bln = (m) => { const [y, mm] = m.split('-'); return ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][+mm - 1] + ' ' + y.slice(2); };
   const per = (p) => bln(p.slice(0, 4) + '-' + p.slice(4));
 
+  // ---------- realtime: realisasi kontraktor yang belum tercatat di DIL akhir ----------
+  const LIVE = { belum: null, hasil: null, sig: '' };
+  const KONTRAK_LBL = 'Terganti · realisasi kontrak (belum di DIL)';
+  async function muatBelum() {
+    if (LIVE.belum) return LIVE.belum;
+    const j = await window.DASH_BUKA('data/dil/belum.enc' + V);
+    const map = new Map(); let p = 0;
+    j.id.split(',').forEach((t, i) => { p += parseInt(t, 36); map.set(p, j.k.charCodeAt(i) - 48); });
+    LIVE.belum = { map, kode: j.kode };
+    return LIVE.belum;
+  }
+  // Hitung IDPEL kontraktor yang masih "belum terganti" menurut DIL akhir → dipindah ke terganti.
+  function hitungLive() {
+    const d = dash.data('idpel_ganti');
+    if (!LIVE.belum || d.status !== 'ok') return false;
+    const sig = d.data.length + ':' + (d.data[d.data.length - 1] || {}).idpel;
+    if (sig === LIVE.sig && LIVE.hasil) return false;
+    const per = new Map(), lihat = new Set(); let total = 0;
+    d.data.forEach((x) => {
+      const id = Number(x.idpel); if (lihat.has(id)) return; lihat.add(id);
+      const k = LIVE.belum.map.get(id); if (k == null) return;
+      per.set(k, (per.get(k) || 0) + 1); total++;
+    });
+    LIVE.sig = sig; LIVE.hasil = { per, total, idpel: lihat.size };
+    terapkan();
+    return true;
+  }
+  // Salinan ringkasan DIL yang sudah dikoreksi realisasi kontrak.
+  function terapkan() {
+    const R0 = S.ring0, H = LIVE.hasil; if (!R0) return;
+    const r = JSON.parse(JSON.stringify(R0));
+    if (H && H.total) {
+      const geser = (rows, cocok) => rows.forEach((row) => {
+        let n = 0; H.per.forEach((v, k) => { if (cocok(row, LIVE.belum.kode[k])) n += v; });
+        if (!n) return; n = Math.min(n, row.belum || 0); row.belum -= n; row.terganti += n; row.kontrak = (row.kontrak || 0) + n;
+      });
+      geser(r.per_jenis_umur, (row, [j, , , t, cl]) => row.jenis === j && row.cluster === cl && !!row.target === t);
+      geser(r.umur_kelas, (row, [j, f, kl, t]) => row.jenis === j && row.fasa === f && row.kelas_umur === kl && !!row.target === t);
+      // klasifikasi: pindahkan dari "Belum terganti" ke kategori realisasi kontrak
+      const tambah = {};
+      H.per.forEach((v, k) => { const [j, , , t] = LIVE.belum.kode[k]; const key = j + '|' + t; tambah[key] = (tambah[key] || 0) + v; });
+      Object.entries(tambah).forEach(([key, v]) => {
+        const [j, t] = key.split('|'); const tg = t === 'true';
+        const b = r.klasifikasi.find((x) => x.jenis === j && !!x.target === tg && x.validasi === 'Belum terganti');
+        if (b) { const n = Math.min(v, b.jumlah); b.jumlah -= n; r.klasifikasi.push({ jenis: j, target: tg, validasi: KONTRAK_LBL, jumlah: n }); }
+      });
+    }
+    S.ring = r; window.DIL_RING = r;
+  }
+
   // ---------- ringkasan ----------
   function kpi() {
     const box = $('#dil-kpi'); if (!box) return;
@@ -39,9 +89,14 @@
       tile('Meter bukan target' + lbl, sum(nt, 'jumlah'), nf.format(sum(nt, 'terganti')) + ' terganti (' + pf.format(sum(nt, 'jumlah') ? sum(nt, 'terganti') / sum(nt, 'jumlah') : 0) + ')');
     }
     tile('Sisa target belum diganti' + lbl, sum(tAll, 'belum'), 'dari ' + nf.format(sum(tAll, 'jumlah')) + ' meter target');
-    tile('Semua meter terganti' + lbl, sum(rj, 'terganti'), per(S.ring.periode_awal) + ' → ' + per(S.ring.periode_akhir) + ', semua umur');
+    tile('Semua meter terganti' + lbl, sum(rj, 'terganti'), per(S.ring.periode_awal) + ' → hari ini, semua umur' + (sum(rj, 'kontrak') ? ' · ' + nf.format(sum(rj, 'kontrak')) + ' dari sheet kontraktor' : ''));
     const cap = $('#dil-periode');
-    if (cap) cap.textContent = 'DIL ' + S.ring.periode_awal + ' → ' + S.ring.periode_akhir + ' · ' + nf.format(S.ring.populasi) + ' pelanggan aktif · umur dihitung terhadap tahun ' + S.ring.tahun_acuan_umur + ' · diolah ' + S.ring.dibuat;
+    if (cap) {
+      const H = LIVE.hasil, d = dash.data('idpel_ganti');
+      const live = H ? ' · realtime: ' + nf.format(H.total) + ' meter dari sheet 4 kontrak belum tercatat di DIL ' + S.ring.periode_akhir + ' ikut dihitung terganti (dimuat ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ')'
+        : d.status === 'loading' ? ' · memuat realisasi kontraktor…' : '';
+      cap.textContent = 'DIL ' + S.ring.periode_awal + ' → ' + S.ring.periode_akhir + ' · ' + nf.format(S.ring.populasi) + ' pelanggan aktif · umur dihitung terhadap tahun ' + S.ring.tahun_acuan_umur + live;
+    }
   }
 
   // ---------- umur populasi ----------
@@ -244,7 +299,7 @@
   }
 
   // ---------- klasifikasi (pie) ----------
-  const VCOL = { 'Terganti · tervalidasi': 'var(--color-ok)', 'Terganti · perlu cek tahun meter baru': 'var(--color-warn)', 'Belum terganti': 'var(--color-bad)', 'Tidak ada / nomor kosong di DIL akhir': 'var(--cds-chart-muted)' };
+  const VCOL = { 'Terganti · tervalidasi': 'var(--color-ok)', 'Terganti · perlu cek tahun meter baru': 'var(--color-warn)', 'Terganti · realisasi kontrak (belum di DIL)': 'var(--c1)', 'Belum terganti': 'var(--color-bad)', 'Tidak ada / nomor kosong di DIL akhir': 'var(--cds-chart-muted)' };
   const KOSONG = (v) => String(v).startsWith('Terganti · tahun lama kosong');
   const VORD = Object.keys(VCOL);
   function klasifikasi() {
@@ -252,7 +307,7 @@
     const pie = (id, rows, label) => {
       const box = $(id); if (!box) return;
       const items = VORD.map((v) => ({ label: v, value: sum(pick(rows, (r) => r.validasi === v), 'jumlah'), color: VCOL[v] }));
-      const tot = d3.sum(items, (x) => x.value), ok = items[0].value + items[1].value;
+      const tot = d3.sum(items, (x) => x.value), ok = items[0].value + items[1].value + items[2].value;
       R.donut(box, items, tot ? pf.format(ok / tot) : '—', label);
     };
     pie('#dil-pie-paska', pick(k, (r) => r.target && r.jenis === 'Paskabayar'), 'terganti');
@@ -277,13 +332,16 @@
       const pop = sum(pick(S.ring.per_jenis_umur, (r) => r.cluster === 'Tahun tidak tercatat' && jenisOk(r)), 'jumlah');
       const kj = pick(k, (r) => jenisOk(r));
       const isi = sum(pick(kj, (r) => KOSONG(r.validasi)), 'jumlah');
-      const lain = sum(pick(S.ring.per_jenis_umur, (r) => r.cluster === 'Tahun tidak tercatat' && jenisOk(r)), 'terganti') - isi;
+      const kk = pick(S.ring.per_jenis_umur, (r) => r.cluster === 'Tahun tidak tercatat' && jenisOk(r));
+      const kon = sum(kk, 'kontrak');
+      const lain = sum(kk, 'terganti') - kon - isi;
       const items = [
         { label: 'Terganti · tahun buat baru ≥ 2025', value: isi, color: 'var(--color-ok)' },
+        { label: 'Terganti · realisasi kontrak (belum di DIL)', value: kon, color: 'var(--c1)' },
         { label: 'Nomor meter berubah, tahun buat baru < 2025 / kosong', value: Math.max(0, lain), color: 'var(--color-warn)' },
-        { label: 'Belum terganti / tetap kosong', value: Math.max(0, pop - isi - Math.max(0, lain)), color: 'var(--color-bad)' },
+        { label: 'Belum terganti / tetap kosong', value: Math.max(0, pop - isi - kon - Math.max(0, lain)), color: 'var(--color-bad)' },
       ];
-      R.donut(bk, items, pop ? pf.format(isi / pop) : '—', 'terganti');
+      R.donut(bk, items, pop ? pf.format((isi + kon) / pop) : '—', 'terganti');
     }
   }
 
@@ -357,9 +415,13 @@
     pasang();
     ['#dil-bu-chart', '#dil-umur', '#dil-bulan', '#dil-merk', '#dil-pie-paska', '#dil-pie-pra', '#dil-pie-semua', '#dil-pie-kosong'].forEach((s) => { const e = $(s); if (e) R.memuat(e); });
     try {
-      S.ring = await window.DASH_BUKA('data/dil/ringkasan.enc' + V);
-      window.DIL_RING = S.ring; window.dispatchEvent(new Event('dil-siap'));
+      S.ring0 = await window.DASH_BUKA('data/dil/ringkasan.enc' + V);
+      S.ring = S.ring0; window.DIL_RING = S.ring;
+      try { await muatBelum(); hitungLive(); } catch (e) { console.warn('Daftar belum terganti tidak dimuat:', e.message); }
+      window.dispatchEvent(new Event('dil-siap'));
       gambar();
+      // setiap kali data kontraktor dimuat ulang (otomatis tiap 10 menit), hitung ulang
+      dash.onData(() => { if (S.ring0 && hitungLive()) { window.dispatchEvent(new Event('dil-siap')); gambar(); } });
     } catch (e) {
       ['#dil-umur', '#dil-bulan', '#dil-merk'].forEach((s) => { const x = $(s); if (x) R.failed(x); });
       const cap = $('#dil-periode'); if (cap) cap.textContent = 'Data DIL gagal dimuat: ' + e.message;

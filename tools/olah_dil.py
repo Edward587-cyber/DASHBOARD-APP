@@ -206,6 +206,21 @@ def main(f_awal, f_akhir, out='data/dil'):
     if not os.environ.get('DASH_KUNCI'):
         sys.exit('Set DASH_KUNCI = kunci pemulihan dashboard (lihat README).')
     enkrip_dk(kunci_dari(os.environ['DASH_KUNCI']), ring, os.path.join(out, 'ringkasan.enc'))
+    # Daftar IDPEL yang BELUM terganti di DIL akhir + atribut ringkas, agar dashboard bisa
+    # mengurangi sisa target secara realtime memakai IDPEL realisasi di sheet kontraktor.
+    bl = m[m.STATUS == 'Belum terganti'][['IDPEL', 'JENIS', 'FASA', 'KELAS_UMUR', 'TARGET', 'CLUSTER']].copy()
+    bl['ID'] = pd.to_numeric(bl.IDPEL.astype(str).str.replace(r'\D', '', regex=True), errors='coerce')
+    bl = bl.dropna(subset=['ID']).sort_values('ID')
+    kode = sorted(set(zip(bl.JENIS, bl.FASA, bl.KELAS_UMUR, bl.TARGET.astype(bool), bl.CLUSTER)))
+    assert len(kode) < 70, len(kode)
+    ki = {k: i for i, k in enumerate(kode)}
+    ids = bl.ID.astype('int64').tolist()
+    deltas, prev = [], 0
+    for v in ids:
+        deltas.append(np.base_repr(v - prev, 36).lower()); prev = v
+    attr = ''.join(chr(48 + ki[k]) for k in zip(bl.JENIS, bl.FASA, bl.KELAS_UMUR, bl.TARGET.astype(bool), bl.CLUSTER))
+    enkrip_dk(kunci_dari(os.environ['DASH_KUNCI']), {'periode_akhir': p_akhir, 'kode': [[a, b, c, bool(d), e] for a, b, c, d, e in kode], 'id': ','.join(deltas), 'k': attr},
+              os.path.join(out, 'belum.enc'))
 
     d = m[m.TARGET | (m.STATUS == 'Terganti')]
     cols = {'IDPEL': 'IDPEL', 'JENIS': 'JENIS', 'TARIF': 'TARIF', 'DAYA': 'DAYA', 'FASA': 'FASA', 'KECAMATAN': 'KECAMATAN', 'KELURAHAN': 'KELURAHAN', 'NOMOR_GARDU': 'GARDU',

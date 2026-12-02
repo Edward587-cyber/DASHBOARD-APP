@@ -108,7 +108,7 @@
       const al = String(cols.alasan[i] ?? '').replace(/\s+/g, ' ').trim();
       const kt = String(cols.ket[i] ?? '').replace(/\s+/g, ' ').trim();
       const raw = al && al !== '-' ? al : kt;
-      out.push({ kategori, jenis: 'Meter', bulan: bulan || '', tanggal: tgl.length === 10 ? tgl : '', tahun_meter: th, usia: us, cluster_usia: cluster(us), alasan: raw ? raw.toUpperCase() : '(KOSONG)', kelompok_alasan: kelompok(raw), merk_lama: norm(cols.merk[i]) || '-', pekerjaan: '', volume: 1 });
+      out.push({ kategori, jenis: 'Meter', idpel: id, bulan: bulan || '', tanggal: tgl.length === 10 ? tgl : '', tahun_meter: th, usia: us, cluster_usia: cluster(us), alasan: raw ? raw.toUpperCase() : '(KOSONG)', kelompok_alasan: kelompok(raw), merk_lama: norm(cols.merk[i]) || '-', pekerjaan: '', volume: 1 });
     }
     return out;
   };

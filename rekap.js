@@ -166,6 +166,12 @@
     },
   });
 
+  // IDPEL yang sudah diganti di sheet kontraktor (untuk mengurangi sisa target DIL secara realtime)
+  dash.calc('idpel_ganti', { title: 'IDPEL realisasi ganti meter', fn: (ctx) => {
+    const out = [];
+    each(ctx, (c, r) => { if (r.jenis === 'Meter' && GANTI.includes(r.kategori) && r.idpel) out.push({ idpel: r.idpel, kategori: r.kategori, kontraktor: c.id, tanggal: r.tanggal || '' }); });
+    return out;
+  } });
   dash.calc('rekap_harian', {
     title: 'Realisasi per tanggal per kontrak',
     fn: (ctx) => {
