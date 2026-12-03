@@ -359,6 +359,8 @@ body { background: var(--color-bg); }
 .pagu p { margin: 0 0 8px; }
 .pagu .sl-list { margin: 0 0 12px; }
 .pagu .hlbox { background: #fff3c4; padding: 6px 10px; border-radius: 8px; font-weight: 800; color: #0b2a5b; }
+.pagu .hlbox p { margin: 0; } .pagu .hlbox p + p { margin-top: 4px; }
+.sl-kond > p:first-child, .sl-kond > b + p { margin-top: 0; }
 #dash-root .rp-kseg button small { display: block; font-size: .72rem; font-weight: 500; opacity: .75; }
 #dash-root .rp-dds { display: flex; flex-wrap: wrap; gap: 10px; }
 #dash-root .rp-dd { display: inline-flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .08em; }
@@ -411,6 +413,12 @@ body { background: var(--color-bg); }
 #dash-root .dil-bu-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr); gap: 20px; align-items: start; } @media (max-width: 900px) { #dash-root .dil-bu-grid { grid-template-columns: minmax(0, 1fr); } }
 #dash-root #dil-bu-tbl td.wrap { min-width: 8rem; white-space: normal; } #dil-bu .rp-dds, #dil-bu .rp-dd { max-width: 100%; min-width: 0; } #dil-bu .rp-dd select { max-width: 100%; min-width: 0; }
 #dash-root #dil-bu-tbl tfoot td { font-weight: 800; border-top: 1px solid var(--color-border-line); }
+#dash-root .mkond { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px dashed var(--color-border-line); border-radius: 12px; background: var(--color-panel-2); }
+#dash-root .mkond .rp-btn { align-self: flex-start; } #dash-root .mkond > .mf { flex: 0 0 auto; }
+#dash-root .mtok { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .8rem; color: var(--color-fg-muted); }
+#dash-root .mtok button { font: inherit; font-size: .78rem; display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
+#dash-root .mtok button:hover { border-color: var(--accent); background: var(--accent-soft); }
+#dash-root .mtok button b { font-family: var(--font-mono); color: var(--accent); }
 #dash-root .pt-empty { color: var(--color-fg-muted); margin: 0; }
 @media (max-width: 640px) { #dash-root .pt-meta { display: none; } }
 #dash-root .pt-viewer { width: min(1200px, 96vw); height: 92vh; max-height: 92vh; padding: 0; border: 1px solid var(--color-border-line); border-radius: 14px; background: var(--color-panel); color: var(--color-fg); overflow: hidden; }
@@ -952,6 +960,6 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>window.DIL_VERSI = "202412-202609-5";</script>
-<script src="gerbang.js?v=20261203-1"></script>
+<script src="gerbang.js?v=20261203-2"></script>
 </body>
 </html>

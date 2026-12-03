@@ -13,6 +13,12 @@
   const C = { navy: '#0b2a5b', blue: '#1565c0', blue2: '#1e88e5', sky: '#29b6f6', red: '#e53935', orange: '#fb8c00', yellow: '#fbc02d', green: '#2e7d32', green2: '#43a047', grey: '#90a4ae', light: '#eef5fc', line: '#d6e4f3', text: '#1b2b40', muted: '#5b6b7f' };
 
   // ---------- data isian (tersimpan di browser ini) ----------
+  // Teks kondisi bawaan; {token} diganti angka terbaru dan ditampilkan sebagai sorotan.
+  const KONDISI = {
+    lbkb: 'Total LBKB macet buram {bulan} {tahun} = {total} plg dengan komposisi Macet {macet} plg dan Buram {buram} plg.',
+    rkm: 'Target RKM UID sebesar {target}, Realisasi ganti meter total = {realisasi} plg ({persen}) dengan komposisi meter tua sebanyak {tua} plg ({persen_tua}).',
+    kontrak: 'Realisasi saat ini = {realisasi_rp} ({persen_rp})',
+  };
   const bawaan = () => ({
     periode: 'Oktober 2026',
     lbkb: {
@@ -32,6 +38,10 @@
   });
   let M;
   try { M = Object.assign(bawaan(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { M = bawaan(); }
+  ['lbkb', 'rkm', 'kontrak'].forEach((k) => { if (M[k] && M[k].kondisi == null) M[k].kondisi = KONDISI[k]; });
+  // Ubah teks berisi {token} menjadi elemen; token dikenal = sorotan (pill), baris baru = paragraf baru.
+  const isiKondisi = (teks, nilai, kelas = 'pill') => String(teks || '').split(/\n/).filter((b) => b.trim()).map((baris) =>
+    h('p', {}, baris.split(/(\{[a-z_]+\})/g).map((bag) => { const m = /^\{([a-z_]+)\}$/.exec(bag); return m && m[1] in nilai ? h('span', { class: kelas }, nilai[m[1]]) : bag; })));
   const FOTO = {}; // foto hanya disimpan di memori halaman (tidak diunggah ke mana pun)
   if (!Array.isArray(M.fso.bulan) || M.fso.bulan.length !== 12) M.fso.bulan = BL.map(() => ({ total: '', via: '' }));
   if (M.fso.target == null) M.fso.target = 100;
@@ -178,7 +188,7 @@
     const lastI = L.bulan.reduce((a, b, i) => (b.macet !== '' ? i : a), -1);
     const prevI = Math.max(0, bi > 0 ? bi - 1 : lastI);
     const pv = L.bulan[prevI] || {};
-    const kondisi = h('div', { class: 'sl-kond' }, h('b', {}, 'Kondisi :'), h('p', {}, 'Total LBKB macet buram ' + BULAN[prevI] + ' ' + M.periode.split(' ').pop() + ' = ', h('span', { class: 'pill' }, nf.format((Number(pv.macet) || 0) + (Number(pv.buram) || 0))), ' plg dengan komposisi Macet ', h('span', { class: 'pill' }, nf.format(Number(pv.macet) || 0)), ' plg dan Buram ', h('span', { class: 'pill' }, nf.format(Number(pv.buram) || 0)), ' plg.'));
+    const kondisi = h('div', { class: 'sl-kond' }, h('b', {}, 'Kondisi :'), ...isiKondisi(L.kondisi, nilaiLbkb()));
     return slide('LBKB METER MACET BURAM ' + M.periode.split(' ').pop(), h('div', { class: 'g-lbkb' },
       panel('LBKB MACET ' + blnNama + ' ' + M.periode.split(' ').pop(), barH(HB, ser(L.macet), 400, 212), 'a'),
       panel('LBKB BURAM ' + blnNama + ' ' + M.periode.split(' ').pop(), barH(HB, ser(L.buram), 400, 212), 'b'),
@@ -186,6 +196,29 @@
       panel('LBKB ' + M.periode.split(' ').pop(), barV(BL, [{ n: 'Target', v: L.bulan.map((b) => b.target), c: C.blue }, { n: 'Realisasi', v: L.bulan.map((b) => (b.macet === '' ? '' : (Number(b.macet) || 0) + (Number(b.buram) || 0))), c: C.red }], 520, 230, { labels: true }), 'd'),
       h('div', { class: 'e' }, tabel(['BULAN', 'LBKB MACET', 'LBKB BURAM', 'REALISASI'], rows, { cls: 'green' })),
     ));
+  }
+
+  function nilaiLbkb() {
+    const L = M.lbkb;
+    const bi = BULAN.findIndex((b) => M.periode.toLowerCase().startsWith(b.toLowerCase()));
+    const lastI = L.bulan.reduce((a, b, i) => (b.macet !== '' ? i : a), -1);
+    const prevI = Math.max(0, bi > 0 ? bi - 1 : lastI);
+    const pv = L.bulan[prevI] || {};
+    return { bulan: BULAN[prevI], tahun: M.periode.split(' ').pop(), total: nf.format((Number(pv.macet) || 0) + (Number(pv.buram) || 0)), macet: nf.format(Number(pv.macet) || 0), buram: nf.format(Number(pv.buram) || 0), target: nf.format(Number(pv.target) || 0) };
+  }
+  function nilaiRkm() {
+    const R = M.rkm;
+    const last = (k) => { const v = R.bulan.map((b) => num(b[k])).filter((x) => x != null); return v.length ? v[v.length - 1] : 0; };
+    const rt = last('rTua'), rr = last('rRusak'), tot = rt + rr, tt = Number(R.targetTua) + Number(R.targetRusak);
+    return { target: nf.format(tt), realisasi: nf.format(tot), persen: pf(tt ? tot / tt : null, 1), tua: nf.format(rt), persen_tua: pf(R.targetTua ? rt / R.targetTua : null, 0),
+      rusak: nf.format(rr), persen_rusak: pf(R.targetRusak ? rr / R.targetRusak : null, 1), target_tua: nf.format(R.targetTua), target_rusak: nf.format(R.targetRusak) };
+  }
+  function nilaiKontrak() {
+    const K = M.kontrak, th = Number(dash.params().tahun);
+    const rows = (dash.data('capaian').status === 'ok' ? dash.data('capaian').data : []).filter((r) => Number(r.tahun) === th);
+    const all = rows.find((r) => String(r.kontraktor).startsWith('SEMUA')) || {};
+    const realRp = num(K.realisasiRp) != null ? num(K.realisasiRp) : (all.nilai_realisasi_ppn || 0);
+    return { realisasi_rp: rp(realRp), persen_rp: pf(K.nilaiJasa ? realRp / K.nilaiJasa : null), nilai_jasa: rp(K.nilaiJasa), target: nf.format(all.target_kwh || 0), realisasi: nf.format(all.realisasi_kwh || 0), persen: pf(all.persen) };
   }
 
   // ---------- slide 2: RKM UID ----------
@@ -204,7 +237,7 @@
       { cells: ['Tua', nf.format(R.targetTua), nf.format(rt), { hl: 1, t: pf(rt / R.targetTua, 0) }] },
       { cells: ['Rusak', nf.format(R.targetRusak), nf.format(rr), { hl: 1, t: pf(rr / R.targetRusak, 1) }] },
     ], { cls: 'big', left: [0] });
-    const kondisi = h('p', { class: 'sl-kond' }, 'Target RKM UID sebesar ', h('span', { class: 'pill' }, nf.format(tt)), ', Realisasi ganti meter total = ', h('span', { class: 'pill' }, nf.format(tot)), ' plg (', h('span', { class: 'pill' }, pf(tt ? tot / tt : null, 1)), ') dengan komposisi meter tua sebanyak ', h('span', { class: 'pill' }, nf.format(rt)), ' plg (', h('span', { class: 'pill' }, pf(R.targetTua ? rt / R.targetTua : null, 0)), ').');
+    const kondisi = h('div', { class: 'sl-kond' }, ...isiKondisi(R.kondisi, nilaiRkm()));
     return slide('RKM GANTI METER UID', h('div', { class: 'g-rkm' },
       h('div', { class: 'a' }, panel('RKM UID', chart), tbl),
       h('div', { class: 'b' }, panel('Kondisi', kondisi), panel('Upaya', daftar(R.upaya))),
@@ -249,7 +282,7 @@
     const pagu = panel('Pagu SKKI B2 Ganti meter ' + th, h('div', { class: 'pagu' },
       h('div', {}, h('p', {}, h('b', {}, 'No SKKI'), h('br'), K.skki), h('p', {}, h('b', {}, 'Tanggal'), h('br'), K.tanggal), h('p', {}, h('b', {}, 'Target Total Ganti meter'))),
       h('div', {}, h('ol', { class: 'sl-list' }, h('li', {}, '1 fasa = ' + nf.format(K.t1f) + ' bh'), h('li', {}, '3 fasa Prabayar = ' + nf.format(K.t3pra) + ' bh'), h('li', {}, '3 fasa Paskabayar = ' + nf.format(K.t3pas) + ' bh')),
-        h('p', {}, h('b', {}, 'Nilai Jasa = ' + rp(K.nilaiJasa))), h('p', { class: 'hlbox' }, 'Realisasi saat ini = ' + rp(realRp) + ' (' + pf(K.nilaiJasa ? realRp / K.nilaiJasa : null) + ')'))));
+        h('p', {}, h('b', {}, 'Nilai Jasa = ' + rp(K.nilaiJasa))), h('div', { class: 'hlbox' }, ...isiKondisi(K.kondisi, nilaiKontrak(), 'tok')))));
     return slide('REALISASI KONTRAK MURNI - PRK ' + th, h('div', { class: 'g-kt' },
       panel('KONTRAK MURNI ' + th, tabel(['No SPJ', 'Nama Pelaksana Pekerjaan', 'Tanggal Akhir SPJ', 'Target', 'Realisasi', '% Realisasi Pemasangan', '% Rupiah Pekerjaan', 'Status Pembayaran Terakhir'], body, { left: [0, 1] }), 'a'),
       fotos, pagu,
@@ -271,12 +304,24 @@
   const grid = (cols, rows, get, set) => h('table', { class: 'mg' }, h('thead', {}, h('tr', {}, cols.map((c) => h('th', {}, c)))), h('tbody', {}, rows.map((r, i) => h('tr', {}, h('th', {}, r), cols.slice(1).map((_, j) => h('td', {}, inp(get(i, j), (v) => set(i, j, v), { inputmode: 'numeric' })))))));
   const fotoInput = (key) => { const e = h('input', { type: 'file', accept: 'image/*' }); e.addEventListener('change', () => { const f = e.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { FOTO[key] = rd.result; jadwal(); }; rd.readAsDataURL(f); }); return e; };
 
+  // Editor teks kondisi: tombol token untuk menyisipkan angka otomatis + kembalikan ke bawaan.
+  function editorKondisi(obj, kunci, nilaiFn, label) {
+    const ta = area(obj.kondisi, (v) => { obj.kondisi = v; });
+    ta.rows = 3;
+    const nilai = nilaiFn();
+    const sisip = (tok) => { const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a; ta.value = ta.value.slice(0, a) + '{' + tok + '}' + ta.value.slice(b); ta.focus(); ta.selectionStart = ta.selectionEnd = a + tok.length + 2; ta.dispatchEvent(new Event('input')); };
+    const chips = h('div', { class: 'mtok' }, h('span', {}, 'Sisipkan angka otomatis:'), Object.entries(nilai).map(([k, v]) => h('button', { type: 'button', title: 'Sisipkan {' + k + '}', onclick: () => sisip(k) }, k.replace(/_/g, ' '), h('b', {}, v))));
+    const reset = h('button', { type: 'button', class: 'rp-btn', onclick: () => { ta.value = KONDISI[kunci]; ta.dispatchEvent(new Event('input')); } }, 'Kembalikan teks bawaan');
+    return h('div', { class: 'mkond' }, fld(label, ta), chips, h('p', { class: 'mnote' }, 'Tulis bebas sesuai kondisi terbaru. Tulisan {nama} otomatis diganti angka terbaru dan ditebalkan di slide. Enter = paragraf baru.'), reset);
+  }
+
   function form(id) {
     const box = h('div', { class: 'mform' });
     if (id === 'lbkb') {
       const L = M.lbkb;
       ['macet', 'buram'].forEach((k) => box.append(h('h5', {}, 'LBKB ' + k + ' per hari baca'), grid(['Hari baca', 'TO', 'Realisasi H+1', 'Realisasi >H+1'], HB, (i, j) => L[k][['to', 'h1', 'gt'][j]][i], (i, j, v) => { L[k][['to', 'h1', 'gt'][j]][i] = num(v) ?? 0; })));
       box.append(h('h5', {}, 'Rekap per bulan'), grid(['Bulan', 'Target', 'Macet', 'Buram'], BULAN, (i, j) => L.bulan[i][['target', 'macet', 'buram'][j]], (i, j, v) => { L.bulan[i][['target', 'macet', 'buram'][j]] = v === '' ? '' : num(v) ?? ''; }));
+      box.append(editorKondisi(L, 'lbkb', nilaiLbkb, 'Kondisi'));
       box.append(fld('Lesson learned (satu baris satu poin)', area(L.lesson, (v) => { L.lesson = v; })));
     }
     if (id === 'rkm') {
@@ -286,6 +331,7 @@
       btn.addEventListener('click', () => { if (rkmDariDil()) { simpan(); gambarSemua(); } else btn.textContent = 'Data DIL belum termuat'; });
       box.append(h('p', { class: 'mnote' }, 'Kumulatif per bulan. Tombol di bawah mengisi realisasi dari perbandingan DIL (meter tua = target umur; rusak = selain itu) dan target bulanan secara proporsional.'), btn);
       box.append(grid(['Bulan', 'Target tua', 'Realisasi tua', 'Target rusak', 'Realisasi rusak'], BULAN, (i, j) => R.bulan[i][['tTua', 'rTua', 'tRusak', 'rRusak'][j]], (i, j, v) => { R.bulan[i][['tTua', 'rTua', 'tRusak', 'rRusak'][j]] = v === '' ? '' : num(v) ?? ''; }));
+      box.append(editorKondisi(R, 'rkm', nilaiRkm, 'Kondisi'));
       box.append(fld('Upaya (satu baris satu poin)', area(R.upaya, (v) => { R.upaya = v; })));
     }
     if (id === 'fso') {
@@ -316,6 +362,7 @@
       box.append(h('div', { class: 'mrow' }, fld('No SKKI', inp(K.skki, (v) => { K.skki = v; })), fld('Tanggal SKKI', inp(K.tanggal, (v) => { K.tanggal = v; }))));
       box.append(h('div', { class: 'mrow' }, fld('Target 1 fasa', inp(K.t1f, (v) => { K.t1f = num(v) || 0; })), fld('Target 3 fasa prabayar', inp(K.t3pra, (v) => { K.t3pra = num(v) || 0; })), fld('Target 3 fasa paskabayar', inp(K.t3pas, (v) => { K.t3pas = num(v) || 0; }))));
       box.append(h('div', { class: 'mrow' }, fld('Nilai jasa (Rp)', inp(K.nilaiJasa, (v) => { K.nilaiJasa = num(v) || 0; })), fld('Realisasi Rp (kosong = otomatis dari RAB)', inp(K.realisasiRp, (v) => { K.realisasiRp = v; }))));
+      box.append(editorKondisi(K, 'kontrak', nilaiKontrak, 'Kondisi realisasi (kotak kuning)'));
       box.append(h('div', { class: 'mrow' }, fld('Foto 1', fotoInput('k1')), fld('Foto 2', fotoInput('k2'))));
     }
     return box;
