@@ -261,23 +261,48 @@
     sel.replaceChildren(new Option('Semua kelurahan', 'SEMUA'), ...kels.map((k) => new Option(k, k)));
     return S.detail;
   }
-  function pilihDetail() {
-    const { baris, c } = S.detail;
-    const f = KAT[D.kat][1];
-    return baris.filter((r) => f(r, c) && (D.jenis === 'Semua' || r[c.JENIS] === D.jenis) && (D.kel === 'SEMUA' || r[c.KELURAHAN] === D.kel));
+  // Realtime: IDPEL yang sudah diganti di sheet kontraktor (dimuat ulang otomatis) tetapi masih "Belum terganti"
+  // di DIL akhir ikut dihitung terganti di unduhan, sama seperti angka di layar.
+  const EXTRA = ['SUMBER_STATUS', 'TGL_GANTI_KONTRAK', 'KONTRAK'];
+  const normId = (v) => String(v ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  function liveMap() {
+    const d = dash.data('idpel_ganti'), m = new Map();
+    if (d.status === 'ok') d.data.forEach((x) => { const id = normId(x.idpel); if (id && !m.has(id)) m.set(id, x); });
+    return { ok: d.status === 'ok', m };
   }
+  function barisRealtime() {
+    const { baris, c } = S.detail, L = liveMap();
+    let koreksi = 0;
+    const out = baris.map((r) => {
+      const x = r[c.STATUS] === 'Belum terganti' ? L.m.get(normId(r[c.IDPEL])) : null;
+      if (!x) return r.concat(['DIL ' + S.ring.periode_akhir, '', '']);
+      koreksi++;
+      const b = r.slice(); b[c.STATUS] = 'Terganti'; b[c.VALIDASI] = KONTRAK_LBL;
+      return b.concat(['Sheet kontraktor (realtime)', x.tanggal || '', x.kontraktor || '']);
+    });
+    return { out, koreksi, ok: L.ok };
+  }
+  function pilihDetail() {
+    const { c } = S.detail, f = KAT[D.kat][1], R2 = barisRealtime();
+    const rows = R2.out.filter((r) => f(r, c) && (D.jenis === 'Semua' || r[c.JENIS] === D.jenis) && (D.kel === 'SEMUA' || r[c.KELURAHAN] === D.kel));
+    rows.koreksi = rows.filter((r) => r[r.length - 3] === 'Sheet kontraktor (realtime)').length; rows.liveOk = R2.ok;
+    return rows;
+  }
+  const jamNow = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const ketLive = (rows) => (rows.liveOk ? ' · ' + nf.format(rows.koreksi) + ' di antaranya terganti menurut sheet kontraktor (realtime, ' + jamNow() + ')' : ' · data sheet kontraktor belum termuat, status memakai DIL ' + S.ring.periode_akhir);
   async function hitungDl() {
     await muatDetail();
-    const n = pilihDetail().length;
-    $('#dil-dl-info').textContent = nf.format(n) + ' baris siap diunduh';
+    const rows = pilihDetail(), n = rows.length;
+    $('#dil-dl-info').textContent = nf.format(n) + ' baris siap diunduh' + ketLive(rows);
     document.querySelectorAll('#dil-unduh button[data-fmt]').forEach((b) => { b.disabled = !n; });
   }
-  const namaFile = (ext) => ['DIL', S.ring.periode_awal + '-' + S.ring.periode_akhir, D.kat, D.jenis, D.kel === 'SEMUA' ? '' : D.kel].filter(Boolean).join('_').replace(/[^A-Za-z0-9_-]+/g, '-') + '.' + ext;
+  const tglNow = () => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()); };
+  const namaFile = (ext) => ['DIL', S.ring.periode_awal + '-' + S.ring.periode_akhir, D.kat, D.jenis, D.kel === 'SEMUA' ? '' : D.kel, 'diunduh-' + tglNow()].filter(Boolean).join('_').replace(/[^A-Za-z0-9_-]+/g, '-') + '.' + ext;
   const simpan = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
   async function unduh(fmt) {
     await muatDetail();
     const rows = pilihDetail();
-    const head = S.detail.kolom;
+    const head = S.detail.kolom.concat(EXTRA);
     if (fmt === 'csv') {
       const q = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
       const txt = '﻿' + [head, ...rows].map((r) => r.map(q).join(';')).join('\r\n');
@@ -294,8 +319,18 @@
     ws['!cols'] = head.map((h) => ({ wch: Math.max(10, h.length + 2) }));
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: head.length - 1 } }) };
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Detail');
+    const ket = XLSX.utils.aoa_to_sheet([
+      ['Keterangan unduhan'], [],
+      ['Diunduh', new Date().toLocaleString('id-ID')],
+      ['Kategori', KAT[D.kat][0]], ['Jenis', D.jenis === 'Semua' ? 'Paska + Prabayar' : D.jenis], ['Kelurahan', D.kel === 'SEMUA' ? 'Semua kelurahan' : D.kel],
+      ['Jumlah baris', rows.length],
+      ['Data DIL', 'periode ' + S.ring.periode_awal + ' → ' + S.ring.periode_akhir],
+      ['Koreksi realtime', rows.liveOk ? rows.koreksi + ' baris berstatus Terganti menurut sheet kontraktor (kolom SUMBER_STATUS = "Sheet kontraktor (realtime)")' : 'sheet kontraktor belum termuat saat diunduh; status memakai DIL'],
+    ]);
+    ket['!cols'] = [{ wch: 18 }, { wch: 90 }];
+    XLSX.utils.book_append_sheet(wb, ket, 'Keterangan');
     simpan(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), namaFile('xlsx'));
-    $('#dil-dl-info').textContent = nf.format(rows.length) + ' baris diunduh';
+    $('#dil-dl-info').textContent = nf.format(rows.length) + ' baris diunduh' + ketLive(rows);
   }
 
   // ---------- klasifikasi (pie) ----------
@@ -421,7 +456,7 @@
       window.dispatchEvent(new Event('dil-siap'));
       gambar();
       // setiap kali data kontraktor dimuat ulang (otomatis tiap 10 menit), hitung ulang
-      dash.onData(() => { if (S.ring0 && hitungLive()) { window.dispatchEvent(new Event('dil-siap')); gambar(); } });
+      dash.onData(() => { if (S.ring0 && hitungLive()) { window.dispatchEvent(new Event('dil-siap')); gambar(); if (S.detail) hitungDl().catch(() => {}); } });
     } catch (e) {
       ['#dil-umur', '#dil-bulan', '#dil-merk'].forEach((s) => { const x = $(s); if (x) R.failed(x); });
       const cap = $('#dil-periode'); if (cap) cap.textContent = 'Data DIL gagal dimuat: ' + e.message;
