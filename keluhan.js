@@ -102,7 +102,7 @@
   function gambarAtas() {
     const d = S.d, A = S.a;
     $('#kl-periode').textContent = 'Data keluhan s.d. ' + new Date(d.data_sampai + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) +
-      ' · perbandingan memakai bulan lengkap ' + A.rentang + ' · laporan batal tidak dihitung';
+      ' · perbandingan memakai bulan lengkap ' + A.rentang + ' · laporan batal tidak dihitung · ' + teksSumber();
     const take = $('#kl-take'); take.replaceChildren();
     const b = (t) => h('b', null, t);
     take.append('Sepanjang ' + A.rentang + ' ' + A.TH + ', keluhan pelanggan ', b((A.chg < 0 ? 'turun ' : 'naik ') + pct(Math.abs(A.chg))),
@@ -125,7 +125,7 @@
     if (th === 'banding') {
       catatan('kl-tren-note', catatanGangguan(A.TL, jenis));
       legenda($('#kl-tren-leg'), [[COL.thLama, String(A.TL)], [COL.thBaru, String(A.TH)]]);
-      $('#kl-tren-cap').textContent = 'Jumlah ' + nama + ' sah per bulan. ' + BLN_PANJANG[A.M] + ' ' + A.TH + ' belum ditampilkan karena datanya belum lengkap.';
+      $('#kl-tren-cap').textContent = 'Jumlah ' + nama + ' sah per bulan.' + (A.M < 12 ? ' ' + BLN_PANJANG[A.M] + ' ' + A.TH + ' belum ditampilkan karena datanya belum lengkap.' : '');
       const ser = [A.TL, A.TH].map((y) => ({ y, c: y === A.TL ? COL.thLama : COL.thBaru, pts: bulananDari(y, jenis).filter((p) => p.ada) }));
       const x = d3.scalePoint(BLN, [m.l, W - m.r]).padding(0.4);
       const y = d3.scaleLinear([0, (d3.max(ser.flatMap((s) => s.pts), (p) => p.valid) || 1) * 1.12], [H - m.b, m.t]).nice();
@@ -321,6 +321,9 @@
       lap: { jenis: 'semua', th: String(A.TH), opsiJenis: jenis3, opsiTh: thOpsi },
     };
     Object.entries(awal).forEach(([k, o]) => {
+      const lama = S.f[k] || {};
+      if (lama.jenis && o.opsiJenis.some(([v]) => v === lama.jenis)) o.jenis = lama.jenis;
+      if (lama.th && o.opsiTh.some(([v]) => v === lama.th)) o.th = lama.th;
       S.f[k] = { jenis: o.jenis, th: o.th };
       const sj = $('#kl-' + k + '-jenis'), st = $('#kl-' + k + '-th');
       if (!sj || !st) return;
@@ -330,18 +333,67 @@
     });
   }
 
+  // ---------- sumber data ----------
+  // 1) data/keluhan/ringkasan.enc : rekap tersimpan (laporan + realisasi penggantian & biaya per kontrak)
+  // 2) spreadsheet REKAP DASHBOARD KELUHAN (config.keluhanRekapId): rekap laporan yang dihitung ulang otomatis oleh
+  //    Apps Script setiap kali spreadsheet keluhan/gangguan diubah (tools/apps-script/rekap_keluhan.gs).
+  //    Bila tersedia, bagian laporan memakai data ini sehingga isian baru langsung tampil.
+  const LIVE = { aktif: false, diperbarui: '', dimuat: 0, galat: '' };
+  function teksSumber() {
+    const C = window.DASH_CONFIG || {};
+    if (LIVE.aktif) return 'realtime dari spreadsheet (rekap diperbarui ' + new Date(LIVE.diperbarui).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ')';
+    if (!C.keluhanRekapId) return 'rekap tersimpan (belum tersambung ke spreadsheet)';
+    return 'rekap tersimpan · spreadsheet rekap gagal dibaca: ' + LIVE.galat;
+  }
+  async function bacaLive() {
+    const C = window.DASH_CONFIG || {};
+    if (!C.keluhanRekapId || !C.apiKey || /ISI_API_KEY/.test(C.apiKey)) return null;
+    const ranges = ['info', 'bulanan', 'kategori', 'lapangan_bulanan', 'ringkasan', 'kwh_bulanan'];
+    const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(C.keluhanRekapId) + '/values:batchGet?' +
+      ranges.map((r) => 'ranges=' + encodeURIComponent(r)).join('&') + '&valueRenderOption=UNFORMATTED_VALUE&key=' + encodeURIComponent(C.apiKey);
+    const res = await fetch(url, { cache: 'no-store' });
+    let j = {}; try { j = await res.json(); } catch (e) { /* kosong */ }
+    if (!res.ok) throw new Error((j.error && j.error.message) || 'HTTP ' + res.status);
+    const tab = (vr) => { const [hd, ...rs] = (vr && vr.values) || []; return (rs || []).map((r) => Object.fromEntries((hd || []).map((k, i) => [k, r[i] === '' || r[i] == null ? null : r[i]]))); };
+    const [info, bulanan, kategori, lapangan_bulanan, ringkasan, kwh] = (j.valueRanges || []).map(tab);
+    const I = Object.fromEntries((info || []).map((r) => [r.kunci, r.nilai]));
+    if (!I.data_sampai || !bulanan || !bulanan.length) throw new Error('rekap masih kosong (jalankan pasang() di Apps Script)');
+    return { data_sampai: String(I.data_sampai), diperbarui: String(I.diperbarui || ''), bulanan, kategori, lapangan_bulanan, ringkasan, kwh };
+  }
+  function gabung(base, L) {
+    if (!L) return base;
+    const kosong = (th, b) => ({ tahun: th, bulan: b, ganti_rusak: 0, ganti_tua: 0, periksa: 0, biaya_jasa_rp: 0, laporan_kwh_keluhan: 0, laporan_kwh_gangguan: 0 });
+    const ganti = new Map(base.ganti_bulanan.map((r) => [r.tahun + '-' + r.bulan, { ...r, laporan_kwh_keluhan: 0, laporan_kwh_gangguan: 0 }]));
+    L.kwh.forEach((r) => { const k = r.tahun + '-' + r.bulan; const g = ganti.get(k) || kosong(r.tahun, r.bulan); g.laporan_kwh_keluhan = r.laporan_kwh_keluhan || 0; g.laporan_kwh_gangguan = r.laporan_kwh_gangguan || 0; ganti.set(k, g); });
+    return { ...base, data_sampai: L.data_sampai, bulanan: L.bulanan, kategori: L.kategori, lapangan_bulanan: L.lapangan_bulanan, ringkasan: L.ringkasan,
+      ganti_bulanan: Array.from(ganti.values()).sort((a, b) => a.tahun - b.tahun || a.bulan - b.bulan) };
+  }
+  async function segarkan(base) {
+    let L = null;
+    try { L = await bacaLive(); LIVE.galat = ''; } catch (e) { LIVE.galat = e.message; console.warn('Rekap keluhan realtime:', e.message); }
+    LIVE.dimuat = Date.now();
+    const berubah = !!L !== LIVE.aktif || (L && L.diperbarui !== LIVE.diperbarui);
+    LIVE.aktif = !!L; if (L) LIVE.diperbarui = L.diperbarui;
+    if (!berubah && S.d) return false;
+    S.d = gabung(base, L); S.a = hitung(S.d); pasangPilihan();
+    return true;
+  }
+
   let tunda; window.addEventListener('resize', () => { clearTimeout(tunda); tunda = setTimeout(() => { const w = $('#keluhan')?.clientWidth || 0; if (w !== S.lebar) { S.lebar = w; gambarSemua(); } }, 150); });
-  window.KELUHAN_GAMBAR = () => requestAnimationFrame(gambarSemua);
 
   // ---------- muat data ----------
   (async () => {
     try {
       if (!window.DASH_BUKA) throw new Error('Dashboard belum terbuka');
-      S.d = await window.DASH_BUKA('data/keluhan/ringkasan.enc?v=' + (window.KELUHAN_VERSI || '1'));
-      S.a = hitung(S.d);
-      pasangPilihan();
+      const base = await window.DASH_BUKA('data/keluhan/ringkasan.enc?v=' + (window.KELUHAN_VERSI || '1'));
+      await segarkan(base);
       document.querySelectorAll('#keluhan .kl-wait').forEach((e) => e.classList.remove('kl-wait'));
       gambarSemua();
+      // cek ulang spreadsheet rekap: berkala (ikut interval muat ulang dashboard) dan saat tab dibuka
+      const C = window.DASH_CONFIG || {};
+      const cek = async () => { if (await segarkan(base)) gambarSemua(); else if (!$('#keluhan')?.hidden) gambarAtas(); };
+      setInterval(() => { if (!document.hidden) cek(); }, Math.max(1, C.refreshMinutes || 10) * 60000);
+      window.KELUHAN_GAMBAR = () => { requestAnimationFrame(gambarSemua); if (Date.now() - LIVE.dimuat > 60000) cek(); };
     } catch (e) {
       const b = $('#kl-err'); b.hidden = false;
       const belum = /HTTP 404/.test(e.message);

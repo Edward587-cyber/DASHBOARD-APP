@@ -86,7 +86,15 @@ Tab **Peraturan TEL** punya kata sandi tambahan sendiri (daftar dokumen di `data
 ## Menu "Analisis keluhan & gangguan"
 Membandingkan laporan pelanggan dari EIS (Daftar Keluhan/Gangguan Berdasarkan Media) dengan realisasi penggantian kWh meter dari spreadsheet kontrak. Data rekap ada di `data/keluhan/ringkasan.enc` (terenkripsi kunci data dashboard, tanpa nama/alamat/IDPEL pelanggan).
 
-Memperbarui data:
-1. Unduh sebagai .xlsx: "LAPORAN KELUHAN DAN GANGGUAN MEDIA 2025" dan "… 2026" (ekspor EIS), serta spreadsheet kontrak penggantian APP ke satu folder (nama file memuat nomor SPJ, mis. `0032.Pj_2026 PT ANGGADA PERKASA TEHNIK.xlsx`).
-2. Jalankan `python3 tools/olah_keluhan.py EIS_2025.xlsx EIS_2026.xlsx FOLDER_KONTRAK` → menghasilkan `data/keluhan/ringkasan.json`.
-3. Buka `atur-sandi.html` → buka kunci → bagian 5 → pilih `ringkasan.json` → **Buat file ringkasan.enc**, lalu unggah ke folder `data/keluhan` di GitHub. File `.json` jangan diunggah.
+Data laporan diperbarui **otomatis** begitu spreadsheet "LAPORAN KELUHAN DAN GANGGUAN MEDIA <tahun>" (folder APP Ciracas > Laporan gangguan dan keluhan) diisi atau ditempel data baru:
+Apps Script `tools/apps-script/rekap_keluhan.gs` menghitung ulang rekap ke spreadsheet **REKAP DASHBOARD KELUHAN** (hanya angka, tanpa data pribadi), dan menu membacanya lewat Google Sheets API (dicek ulang tiap `refreshMinutes` dan saat menu dibuka). Tidak ada pemicu terjadwal.
+
+Pemasangan (sekali):
+1. Di folder Laporan gangguan dan keluhan buat Google Sheets baru bernama `REKAP DASHBOARD KELUHAN`.
+2. Ekstensi → Apps Script → hapus isi bawaan, tempel seluruh isi `tools/apps-script/rekap_keluhan.gs`, simpan.
+3. Pilih fungsi `pasang` → Jalankan → izinkan akses. Sheet `info`, `bulanan`, `kategori`, `lapangan_bulanan`, `ringkasan`, `kwh_bulanan` akan terisi.
+4. Bagikan spreadsheet REKAP: "Siapa saja yang memiliki link" → Pelihat (spreadsheet sumber tidak perlu dibagikan).
+5. `atur-sandi.html` → bagian 4 (pengaturan) → tambahkan `"keluhanRekapId": "<ID spreadsheet REKAP>"` → unduh config.enc → unggah ke `data/`.
+6. Tahun baru: taruh spreadsheet tahun berikutnya di folder yang sama, lalu jalankan `pasang` sekali lagi.
+
+Bagian penggantian kWh meter & biaya jasa per kontrak tetap dari `data/keluhan/ringkasan.enc` (rekap tersimpan, terenkripsi). Membuat ulang: `python3 tools/olah_keluhan.py EIS_2025.xlsx EIS_2026.xlsx FOLDER_KONTRAK` → `data/keluhan/ringkasan.json`, lalu `atur-sandi.html` bagian 5 → **Buat file ringkasan.enc** → unggah ke `data/keluhan`. File `.json` jangan diunggah.
