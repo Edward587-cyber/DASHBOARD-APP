@@ -171,8 +171,8 @@ def main(eis25, eis26, folder, out='data/keluhan/ringkasan.json'):
             kategori_rows.append({'tahun': int(th), 'jenis': jenis, 'kategori': kat, 'kelompok': kel, 'laporan': len(h),
                                   'persen': round(100 * len(h) / len(g), 1),
                                   'median_pulih_jam': round(float(h.pulih_jam.median()), 2) if h.pulih_jam.notna().any() else None})
-    lap_bulan = [{'tahun': int(th), 'bulan': int(b), 'kategori': k, 'laporan': len(g)}
-                 for (th, b, k), g in v[v.kelompok == LAP].groupby(['tahun', 'bulan', 'kategori'])]
+    lap_bulan = [{'tahun': int(th), 'bulan': int(b), 'jenis': j, 'kategori': k, 'laporan': len(g)}
+                 for (th, b, j, k), g in v[v.kelompok == LAP].groupby(['tahun', 'bulan', 'jenis', 'kategori'])]
     ringkasan = []
     for (th, jenis), g in d.groupby(['tahun', 'jenis']):
         gv = g[~g.batal]
@@ -191,7 +191,7 @@ def main(eis25, eis26, folder, out='data/keluhan/ringkasan.json'):
                       'periksa': int((x.kel == 'periksa').sum()), 'biaya_jasa_rp': int(x.biaya.sum()),
                       'laporan_kwh_keluhan': int(kwh.get((th, b, 'Keluhan'), 0)),
                       'laporan_kwh_gangguan': int(kwh.get((th, b, 'Gangguan'), 0))})
-    data = {'versi': 1, 'dibuat': datetime.now().strftime('%Y-%m-%d %H:%M'), 'data_sampai': f'{akhir:%Y-%m-%d}',
+    data = {'versi': 2, 'dibuat': datetime.now().strftime('%Y-%m-%d %H:%M'), 'data_sampai': f'{akhir:%Y-%m-%d}',
             'bulanan': bulanan, 'kategori': kategori_rows, 'lapangan_bulanan': lap_bulan, 'ringkasan': ringkasan,
             'ganti_bulanan': ganti, 'kontrak': kontrak}
     os.makedirs(os.path.dirname(out) or '.', exist_ok=True)

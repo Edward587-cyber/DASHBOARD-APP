@@ -517,6 +517,11 @@ body[data-tab="keluhan"] #atas { display: none; }
 #dash-root .kl-det summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--accent); }
 #dash-root .kl-det[open] summary { margin-bottom: 10px; }
 #dash-root details.rp-card.kl-det { display: block; }
+#dash-root .kl .rp-toolbar { justify-content: flex-start; gap: 10px 18px; }
+#dash-root .kl .rp-dd select { min-width: 10rem; }
+#dash-root .kl .rp-dds, #dash-root .kl .rp-dd { max-width: 100%; min-width: 0; }
+#dash-root .kl .rp-dd select { max-width: 100%; }
+#dash-root .kl-note { padding: 8px 12px; border-radius: 10px; background: #fff7e6; color: var(--color-warn); font-weight: 600; }
 </style>
 </head>
 <body class="terkunci">
@@ -1005,12 +1010,10 @@ body[data-tab="keluhan"] #atas { display: none; }
       <div class="rp-card" id="kl-c-tren">
         <div class="rp-ch"><h3><span class="kl-no">1</span>Bagaimana tren laporan?</h3></div>
         <div class="rp-toolbar">
-          <div class="rp-seg" id="kl-tren-seg" role="group" aria-label="Pilih jenis laporan">
-            <button type="button" data-v="keluhan" aria-pressed="true">Keluhan per tahun</button>
-            <button type="button" data-v="gangguan" aria-pressed="false">Gangguan <span id="kl-tren-y"></span></button>
-          </div>
+          <div class="rp-dds"><label class="rp-dd"><span>Jenis laporan</span><select id="kl-tren-jenis" aria-label="Jenis laporan"></select></label><label class="rp-dd"><span>Tahun</span><select id="kl-tren-th" aria-label="Tahun"></select></label></div>
           <div class="rp-legend" id="kl-tren-leg"></div>
         </div>
+        <p class="rp-cap kl-note" id="kl-tren-note" hidden></p>
         <p class="rp-cap" id="kl-tren-cap"></p>
         <div class="rp-chart kl-ch" id="kl-tren"></div>
         <p class="kl-arti" id="kl-tren-arti"></p>
@@ -1019,13 +1022,10 @@ body[data-tab="keluhan"] #atas { display: none; }
       <div class="rp-card" id="kl-c-kat">
         <div class="rp-ch"><h3><span class="kl-no">2</span>Masalah apa yang paling sering?</h3></div>
         <div class="rp-toolbar">
-          <div class="rp-seg" id="kl-kat-seg" role="group" aria-label="Pilih data">
-            <button type="button" data-v="2026|Gangguan" aria-pressed="true">Gangguan 2026</button>
-            <button type="button" data-v="2026|Keluhan" aria-pressed="false">Keluhan 2026</button>
-            <button type="button" data-v="2025|Keluhan" aria-pressed="false">Keluhan 2025</button>
-          </div>
+          <div class="rp-dds"><label class="rp-dd"><span>Jenis laporan</span><select id="kl-kat-jenis" aria-label="Jenis laporan"></select></label><label class="rp-dd"><span>Tahun</span><select id="kl-kat-th" aria-label="Tahun"></select></label></div>
         </div>
         <div class="rp-legend"><span><i style="background:var(--c1)"></i>Perlu pekerjaan lapangan (berbiaya)</span><span><i style="background:var(--c2)"></i>Layanan &amp; administrasi</span><span><i style="background:var(--cds-chart-muted)"></i>Tanpa keterangan</span></div>
+        <p class="rp-cap kl-note" id="kl-kat-note" hidden></p>
         <div class="kl-hbs" id="kl-kat" role="list" aria-label="Jumlah laporan per jenis masalah"></div>
         <p class="kl-arti" id="kl-kat-arti"></p>
         <details class="kl-det"><summary>Lihat tabel rincian</summary>
@@ -1035,7 +1035,9 @@ body[data-tab="keluhan"] #atas { display: none; }
     </div>
 
     <div class="rp-card" id="kl-c-kwh">
-      <div class="rp-ch"><h3><span class="kl-no">3</span>Apakah biaya penggantian kWh meter sejalan dengan laporan? (<span id="kl-kwh-y"></span>)</h3><p class="rp-cap">Batang = meter yang diganti pelaksana kontrak. Garis = laporan "kWh meter bermasalah" dari keluhan + gangguan.</p></div>
+      <div class="rp-ch"><h3><span class="kl-no">3</span>Apakah biaya penggantian kWh meter sejalan dengan laporan?</h3><p class="rp-cap">Batang = meter yang diganti pelaksana kontrak. Garis = laporan "kWh meter bermasalah" sesuai jenis laporan yang dipilih.</p></div>
+      <div class="rp-toolbar"><div class="rp-dds"><label class="rp-dd"><span>Jenis laporan</span><select id="kl-kwh-jenis" aria-label="Jenis laporan"></select></label><label class="rp-dd"><span>Tahun</span><select id="kl-kwh-th" aria-label="Tahun"></select></label></div></div>
+      <p class="rp-cap kl-note" id="kl-kwh-note" hidden></p>
       <div class="rp-clu kl-stats">
         <div id="kl-s-ganti"><span class="rp-cap">Meter diganti</span><span class="n">—</span><small></small></div>
         <div id="kl-s-biaya"><span class="rp-cap">Biaya jasa penggantian</span><span class="n">—</span><small></small></div>
@@ -1051,7 +1053,9 @@ body[data-tab="keluhan"] #atas { display: none; }
     </div>
 
     <div class="rp-card" id="kl-c-lap">
-      <div class="rp-ch"><h3><span class="kl-no">4</span>Tren masalah yang memerlukan biaya lapangan (<span id="kl-lap-y"></span>)</h3><p class="rp-cap">Keluhan + gangguan per bulan. Label kanan atas membandingkan 2 bulan terakhir dengan rata-rata bulan sebelumnya. Skala tiap panel berbeda.</p></div>
+      <div class="rp-ch"><h3><span class="kl-no">4</span>Tren masalah yang memerlukan biaya lapangan</h3><p class="rp-cap">Laporan per bulan. Label kanan atas membandingkan 2 bulan terakhir dengan rata-rata bulan sebelumnya. Skala tiap panel berbeda.</p></div>
+      <div class="rp-toolbar"><div class="rp-dds"><label class="rp-dd"><span>Jenis laporan</span><select id="kl-lap-jenis" aria-label="Jenis laporan"></select></label><label class="rp-dd"><span>Tahun</span><select id="kl-lap-th" aria-label="Tahun"></select></label></div></div>
+      <p class="rp-cap kl-note" id="kl-lap-note" hidden></p>
       <div class="kl-sms" id="kl-lap"></div>
     </div>
 
@@ -1092,7 +1096,7 @@ body[data-tab="keluhan"] #atas { display: none; }
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script>window.DIL_VERSI = "202412-202609-5"; window.KELUHAN_VERSI = "20261203-1";</script>
-<script src="gerbang.js?v=20261204-1"></script>
+<script>window.DIL_VERSI = "202412-202609-5"; window.KELUHAN_VERSI = "20261203-2";</script>
+<script src="gerbang.js?v=20261204-2"></script>
 </body>
 </html>
