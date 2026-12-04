@@ -95,6 +95,7 @@ Pemasangan (sekali):
 3. Pilih fungsi `pasang` → Jalankan → izinkan akses. Sheet `info`, `bulanan`, `kategori`, `lapangan_bulanan`, `ringkasan`, `kwh_bulanan` akan terisi.
 4. Bagikan spreadsheet REKAP: "Siapa saja yang memiliki link" → Pelihat (spreadsheet sumber tidak perlu dibagikan).
 5. `atur-sandi.html` → bagian 4 (pengaturan) → tambahkan `"keluhanRekapId": "<ID spreadsheet REKAP>"` → unduh config.enc → unggah ke `data/`.
-6. Tahun baru: taruh spreadsheet tahun berikutnya di folder yang sama, lalu jalankan `pasang` sekali lagi.
 
-Bagian penggantian kWh meter & biaya jasa per kontrak tetap dari `data/keluhan/ringkasan.enc` (rekap tersimpan, terenkripsi). Membuat ulang: `python3 tools/olah_keluhan.py EIS_2025.xlsx EIS_2026.xlsx FOLDER_KONTRAK` → `data/keluhan/ringkasan.json`, lalu `atur-sandi.html` bagian 5 → **Buat file ringkasan.enc** → unggah ke `data/keluhan`. File `.json` jangan diunggah.
+Isian manual boleh di tab baru (nama tab memuat "Keluhan"/"Gangguan"), kolom dikenali dari judulnya (wajib NO LAPORAN & TGL LAPOR), tanggal boleh dd/mm/yyyy, dd-mm-yyyy, yyyy-mm-dd, "3 Des 2026" atau sel tanggal; baris yang tanggalnya tidak terbaca dicatat di sheet `catatan` dan ditampilkan sebagai peringatan di menu. Spreadsheet tahun baru di folder yang sama tersambung otomatis saat rekap berikutnya berjalan atau saat spreadsheet REKAP dibuka.
+
+Bagian penggantian kWh meter & biaya jasa: kontrak yang sheet-nya terbaca dashboard (daftar kontrak di pengaturan) dihitung **realtime** dari sheet kontraktor (tarif jasa dari RAB kontrak di rekap tersimpan); kontrak lain (mis. 2025) dari `data/keluhan/ringkasan.enc`. Membuat ulang: `python3 tools/olah_keluhan.py EIS_2025.xlsx EIS_2026.xlsx FOLDER_KONTRAK` → `data/keluhan/ringkasan.json`, lalu `atur-sandi.html` bagian 5 → **Buat file ringkasan.enc** → unggah ke `data/keluhan`. File `.json` jangan diunggah.

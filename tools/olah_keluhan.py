@@ -143,9 +143,10 @@ def olah_kontrak(folder):
         tarif = tarif_rab(f)
         r = pd.DataFrame(baca_kontrak(f))
         r['biaya'] = r.apply(lambda x: tarif[x.fasa] if x.kel != 'periksa' else 0, axis=1)
+        r['spj'] = spj; r['tahun_kontrak'] = th
         rows.append(r)
         g = r[r.kel != 'periksa']
-        kontrak.append({'kontrak': f'{spj}.Pj/{th} {pel}', 'tahun_kontrak': th, 'meter_diganti': int(len(g)),
+        kontrak.append({'kontrak': f'{spj}.Pj/{th} {pel}', 'spj': spj, 'tahun_kontrak': th, 'meter_diganti': int(len(g)),
                         'karena_rusak': int((g.kel == 'ganti_rusak').sum()),
                         'persen_rusak': round(100 * (g.kel == 'ganti_rusak').mean(), 1) if len(g) else 0,
                         'biaya_jasa_rp': int(g.biaya.sum()), 'tarif_1p': tarif['1P'], 'tarif_3p': tarif['3P']})
@@ -191,7 +192,11 @@ def main(eis25, eis26, folder, out='data/keluhan/ringkasan.json'):
                       'periksa': int((x.kel == 'periksa').sum()), 'biaya_jasa_rp': int(x.biaya.sum()),
                       'laporan_kwh_keluhan': int(kwh.get((th, b, 'Keluhan'), 0)),
                       'laporan_kwh_gangguan': int(kwh.get((th, b, 'Gangguan'), 0))})
-    data = {'versi': 2, 'dibuat': datetime.now().strftime('%Y-%m-%d %H:%M'), 'data_sampai': f'{akhir:%Y-%m-%d}',
+    # per kontrak per bulan: agar dashboard bisa mengganti kontrak yang sheet-nya terbaca realtime
+    gkb = [{'spj': spj, 'tahun_kontrak': int(tk), 'tahun': int(th), 'bulan': int(b),
+            'ganti_rusak': int((x.kel == 'ganti_rusak').sum()), 'ganti_tua': int((x.kel == 'ganti_tua').sum()), 'biaya_jasa_rp': int(x.biaya.sum())}
+           for (spj, tk, th, b), x in g[g.kel != 'periksa'].groupby(['spj', 'tahun_kontrak', 'tahun', 'bulan'])]
+    data = {'versi': 3, 'ganti_kontrak_bulanan': gkb, 'dibuat': datetime.now().strftime('%Y-%m-%d %H:%M'), 'data_sampai': f'{akhir:%Y-%m-%d}',
             'bulanan': bulanan, 'kategori': kategori_rows, 'lapangan_bulanan': lap_bulan, 'ringkasan': ringkasan,
             'ganti_bulanan': ganti, 'kontrak': kontrak}
     os.makedirs(os.path.dirname(out) or '.', exist_ok=True)

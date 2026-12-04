@@ -18,6 +18,28 @@
   const warnaKel = (k) => (k === 'Pekerjaan lapangan' ? COL.lap : k === 'Layanan & administrasi' ? COL.adm : COL.na);
   const JENIS_NAMA = { Keluhan: 'keluhan', Gangguan: 'gangguan', semua: 'keluhan + gangguan' };
 
+  // ---------- realtime: penggantian kWh meter dari sheet kontraktor yang sedang dimuat dashboard ----------
+  const GANTI_KAT = ['PASKA 1 PHASA', 'PRABAYAR 1 PHASA', 'PRABAYAR 3 PHASA'];
+  const RUSAK_RE = /RUSAK|RELAY|KEYPAD|LCD|DISPLAY|TERBAKAR|MACET|BURAM|PECAH|TIDAK BER|ERROR|TOKEN|SERANGGA|BOROS|PETIR|BLANK|PERIKSA|MATI|NOL/;   // sama dengan olah_keluhan.py
+  const spjDari = (v) => (String(v || '').match(/\d{3,4}/) || [''])[0].padStart(4, '0');
+  dash.calc('kl_ganti_live', {
+    title: 'Penggantian kWh meter per kontrak per bulan (sheet kontraktor)',
+    fn: (ctx) => {
+      const acc = {}, out = [];
+      ctx.list.forEach((c) => {
+        const spj = spjDari(c.spj);
+        out.push({ tipe: 'kontrak', spj, tahun_kontrak: c.tahun });
+        (ctx.src[c.id] || []).forEach((r) => {
+          if (r.jenis !== 'Meter' || !GANTI_KAT.includes(r.kategori)) return;
+          const fasa = /3 PHASA/.test(r.kategori) ? '3P' : '1P', rusak = RUSAK_RE.test(String(r.alasan || '').toUpperCase());
+          const k = [spj, r.bulan || '', fasa, rusak].join('|');
+          (acc[k] = acc[k] || { tipe: 'ganti', spj, tahun_kontrak: c.tahun, bulan: r.bulan || '', fasa, rusak, jumlah: 0 }).jumlah++;
+        });
+      });
+      return out.concat(Object.values(acc));
+    },
+  });
+
   // pilihan tiap bagian (diisi setelah data terbaca)
   const S = { d: null, a: null, lebar: 0, f: { tren: {}, kat: {}, kwh: {}, lap: {} } };
 
@@ -103,6 +125,11 @@
     const d = S.d, A = S.a;
     $('#kl-periode').textContent = 'Data keluhan s.d. ' + new Date(d.data_sampai + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) +
       ' · perbandingan memakai bulan lengkap ' + A.rentang + ' · laporan batal tidak dihitung · ' + teksSumber();
+    const I = LIVE.aktif && LIVE.info ? LIVE.info : null, war = [];
+    if (I && Number(I.baris_tak_terbaca) > 0) war.push(f0(Number(I.baris_tak_terbaca)) + ' baris di spreadsheet keluhan/gangguan tidak terbaca (tanggal lapor kosong/format tidak dikenali) dan tidak dihitung. Rinciannya ada di sheet "catatan" pada spreadsheet REKAP DASHBOARD KELUHAN.');
+    const thNow = new Date().getFullYear();
+    if (I && I.tahun_sumber && !String(I.tahun_sumber).split(',').map(Number).includes(thNow)) war.push('Spreadsheet "LAPORAN KELUHAN DAN GANGGUAN MEDIA ' + thNow + '" belum ada di folder Laporan gangguan dan keluhan (atau belum tersambung). Setelah dibuat, buka spreadsheet REKAP DASHBOARD KELUHAN sekali agar tersambung otomatis.');
+    catatan('kl-warn', war.join(' '));
     const take = $('#kl-take'); take.replaceChildren();
     const b = (t) => h('b', null, t);
     take.append('Sepanjang ' + A.rentang + ' ' + A.TH + ', keluhan pelanggan ', b((A.chg < 0 ? 'turun ' : 'naik ') + pct(Math.abs(A.chg))),
@@ -243,7 +270,7 @@
     const tb = $('#kl-kon-tbl'); tb.replaceChildren();
     S.d.kontrak.filter((r) => r.tahun_kontrak === y0).forEach((r) => {
       const tr = h('tr');
-      [[r.kontrak, 'l'], [f0(r.meter_diganti)], [pct(r.persen_rusak)], ['Rp ' + f0(r.biaya_jasa_rp)]].forEach(([v, c]) => tr.append(h('td', c || '', v)));
+      [[r.kontrak + (r.realtime ? ' · realtime' : ''), 'l'], [f0(r.meter_diganti)], [pct(r.persen_rusak)], ['Rp ' + f0(r.biaya_jasa_rp)]].forEach(([v, c]) => tr.append(h('td', c || '', v)));
       tb.append(tr);
     });
   }
@@ -341,9 +368,10 @@
   const LIVE = { aktif: false, diperbarui: '', dimuat: 0, galat: '' };
   function teksSumber() {
     const C = window.DASH_CONFIG || {};
-    if (LIVE.aktif) return 'realtime dari spreadsheet (rekap diperbarui ' + new Date(LIVE.diperbarui).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ')';
-    if (!C.keluhanRekapId) return 'rekap tersimpan (belum tersambung ke spreadsheet)';
-    return 'rekap tersimpan · spreadsheet rekap gagal dibaca: ' + LIVE.galat;
+    const ganti = GL.n ? ' · penggantian meter realtime dari sheet ' + GL.n + ' kontrak' : '';
+    if (LIVE.aktif) return 'laporan realtime dari spreadsheet (rekap diperbarui ' + new Date(LIVE.diperbarui).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ')' + ganti;
+    if (!C.keluhanRekapId) return 'laporan dari rekap tersimpan (belum tersambung ke spreadsheet)' + ganti;
+    return 'laporan dari rekap tersimpan · spreadsheet rekap gagal dibaca: ' + LIVE.galat + ganti;
   }
   async function bacaLive() {
     const C = window.DASH_CONFIG || {};
@@ -358,7 +386,7 @@
     const [info, bulanan, kategori, lapangan_bulanan, ringkasan, kwh] = (j.valueRanges || []).map(tab);
     const I = Object.fromEntries((info || []).map((r) => [r.kunci, r.nilai]));
     if (!I.data_sampai || !bulanan || !bulanan.length) throw new Error('rekap masih kosong (jalankan pasang() di Apps Script)');
-    return { data_sampai: String(I.data_sampai), diperbarui: String(I.diperbarui || ''), bulanan, kategori, lapangan_bulanan, ringkasan, kwh };
+    return { data_sampai: String(I.data_sampai), diperbarui: String(I.diperbarui || ''), info: I, bulanan, kategori, lapangan_bulanan, ringkasan, kwh };
   }
   function gabung(base, L) {
     if (!L) return base;
@@ -368,14 +396,49 @@
     return { ...base, data_sampai: L.data_sampai, bulanan: L.bulanan, kategori: L.kategori, lapangan_bulanan: L.lapangan_bulanan, ringkasan: L.ringkasan,
       ganti_bulanan: Array.from(ganti.values()).sort((a, b) => a.tahun - b.tahun || a.bulan - b.bulan) };
   }
-  async function segarkan(base) {
+  // Kontrak yang sheet-nya sedang terbaca dashboard menggantikan angka tersimpan kontrak itu (per bulan & per kontrak).
+  const GL = { n: 0, sig: '' };
+  function gabungGanti(d) {
+    const g = dash.data('kl_ganti_live');
+    if (g.status !== 'ok' || !Array.isArray(d.ganti_kontrak_bulanan)) return { d, n: 0 };
+    const liveSpj = new Set(g.data.filter((r) => r.tipe === 'kontrak').map((r) => r.spj));
+    if (!liveSpj.size) return { d, n: 0 };
+    const tahunData = d.bulanan.map((r) => r.tahun), thMin = Math.min(...tahunData), thMax = Math.max(...tahunData);
+    const tarif = (spj, tk, fasa) => {
+      const f = fasa === '3P' ? 'tarif_3p' : 'tarif_1p', k = d.kontrak.find((x) => x.spj === spj);
+      return (k && k[f]) || d3.median(d.kontrak.filter((x) => x.tahun_kontrak === tk && x[f] > 10000), (x) => x[f]) || d3.median(d.kontrak, (x) => x[f]) || 0;
+    };
+    const per = new Map(), add = (th, b, ru, tu, bi) => { const k = th + '-' + b, a = per.get(k) || { ru: 0, tu: 0, bi: 0 }; a.ru += ru; a.tu += tu; a.bi += bi; per.set(k, a); };
+    d.ganti_kontrak_bulanan.filter((r) => !liveSpj.has(r.spj)).forEach((r) => add(r.tahun, r.bulan, r.ganti_rusak, r.ganti_tua, r.biaya_jasa_rp));
+    const kon = new Map(Array.from(liveSpj, (spj) => [spj, { n: 0, rusak: 0, biaya: 0 }]));
+    g.data.filter((r) => r.tipe === 'ganti').forEach((r) => {
+      const t = tarif(r.spj, r.tahun_kontrak, r.fasa), K = kon.get(r.spj);
+      K.n += r.jumlah; if (r.rusak) K.rusak += r.jumlah; K.biaya += t * r.jumlah;
+      const m = /^(\d{4})-(\d{2})/.exec(r.bulan); if (!m || +m[1] < thMin || +m[1] > thMax) return;
+      add(+m[1], +m[2], r.rusak ? r.jumlah : 0, r.rusak ? 0 : r.jumlah, t * r.jumlah);
+    });
+    const gb = new Map(d.ganti_bulanan.map((r) => [r.tahun + '-' + r.bulan, { ...r, ganti_rusak: 0, ganti_tua: 0, biaya_jasa_rp: 0 }]));
+    per.forEach((a, k) => {
+      const [th, b] = k.split('-').map(Number);
+      const r = gb.get(k) || { tahun: th, bulan: b, periksa: 0, laporan_kwh_keluhan: 0, laporan_kwh_gangguan: 0 };
+      r.ganti_rusak = a.ru; r.ganti_tua = a.tu; r.biaya_jasa_rp = Math.round(a.bi); gb.set(k, r);
+    });
+    const kontrak = d.kontrak.map((k) => { const K = kon.get(k.spj); return K ? { ...k, meter_diganti: K.n, karena_rusak: K.rusak, persen_rusak: K.n ? Math.round(1000 * K.rusak / K.n) / 10 : 0, biaya_jasa_rp: Math.round(K.biaya), realtime: true } : k; });
+    return { d: { ...d, ganti_bulanan: Array.from(gb.values()).sort((a, b) => a.tahun - b.tahun || a.bulan - b.bulan), kontrak }, n: liveSpj.size };
+  }
+  function susun() {
+    const G = gabungGanti(gabung(S.base, S.L));
+    GL.n = G.n; S.d = G.d; S.a = hitung(S.d); pasangPilihan();
+  }
+  async function segarkan() {
     let L = null;
     try { L = await bacaLive(); LIVE.galat = ''; } catch (e) { LIVE.galat = e.message; console.warn('Rekap keluhan realtime:', e.message); }
     LIVE.dimuat = Date.now();
     const berubah = !!L !== LIVE.aktif || (L && L.diperbarui !== LIVE.diperbarui);
-    LIVE.aktif = !!L; if (L) LIVE.diperbarui = L.diperbarui;
+    LIVE.aktif = !!L; if (L) { LIVE.diperbarui = L.diperbarui; LIVE.info = L.info; }
+    S.L = L;
     if (!berubah && S.d) return false;
-    S.d = gabung(base, L); S.a = hitung(S.d); pasangPilihan();
+    susun();
     return true;
   }
 
@@ -385,13 +448,19 @@
   (async () => {
     try {
       if (!window.DASH_BUKA) throw new Error('Dashboard belum terbuka');
-      const base = await window.DASH_BUKA('data/keluhan/ringkasan.enc?v=' + (window.KELUHAN_VERSI || '1'));
-      await segarkan(base);
+      S.base = await window.DASH_BUKA('data/keluhan/ringkasan.enc?v=' + (window.KELUHAN_VERSI || '1'));
+      await segarkan();
       document.querySelectorAll('#keluhan .kl-wait').forEach((e) => e.classList.remove('kl-wait'));
       gambarSemua();
       // cek ulang spreadsheet rekap: berkala (ikut interval muat ulang dashboard) dan saat tab dibuka
       const C = window.DASH_CONFIG || {};
-      const cek = async () => { if (await segarkan(base)) gambarSemua(); else if (!$('#keluhan')?.hidden) gambarAtas(); };
+      const cek = async () => { if (await segarkan()) gambarSemua(); else if (!$('#keluhan')?.hidden) gambarAtas(); };
+      // sheet kontraktor dimuat ulang oleh dashboard (awal & berkala): susun ulang bagian penggantian
+      dash.onData(() => {
+        const g = dash.data('kl_ganti_live'), sig = g.status + ':' + d3.sum(g.data || [], (r) => r.jumlah || 0) + ':' + (g.data || []).length;
+        if (!S.base || sig === GL.sig) return;
+        GL.sig = sig; susun(); gambarSemua();
+      });
       setInterval(() => { if (!document.hidden) cek(); }, Math.max(1, C.refreshMinutes || 10) * 60000);
       window.KELUHAN_GAMBAR = () => { requestAnimationFrame(gambarSemua); if (Date.now() - LIVE.dimuat > 60000) cek(); };
     } catch (e) {

@@ -3,18 +3,34 @@
  *
  * Dipasang di spreadsheet "REKAP DASHBOARD KELUHAN" (Ekstensi > Apps Script), lalu jalankan pasang() sekali.
  * Setiap ada isian / tempelan / hapus baris di spreadsheet "LAPORAN KELUHAN DAN GANGGUAN MEDIA <tahun>"
- * yang ada di folder Laporan gangguan dan keluhan, rekap dihitung ulang dan ditulis ke spreadsheet ini.
+ * di folder Laporan gangguan dan keluhan, rekap dihitung ulang dan ditulis ke spreadsheet ini.
  * Spreadsheet ini hanya berisi angka rekap (tanpa nama, alamat, telepon pelanggan); dashboard membacanya
  * lewat Google Sheets API. Tidak ada pemicu terjadwal: rekap hanya berjalan saat data berubah.
  *
- * Tahun baru (mis. 2027): taruh spreadsheet "LAPORAN KELUHAN DAN GANGGUAN MEDIA 2027" di folder yang sama,
- * lalu jalankan pasang() sekali lagi.
+ * Isian manual tidak harus persis ekspor EIS:
+ *  - tab mana pun yang namanya memuat "Keluhan" atau "Gangguan" ikut dibaca (boleh tab baru per bulan);
+ *  - kolom dikenali dari judulnya, urutan bebas; wajib ada NO LAPORAN dan TGL LAPOR;
+ *  - tanggal boleh dd/mm/yyyy (dengan/tanpa jam), dd-mm-yyyy, yyyy-mm-dd, "3 Des 2026", atau sel tanggal Sheets;
+ *  - laporan yang sama (NO LAPORAN sama) hanya dihitung sekali;
+ *  - baris yang tanggalnya tidak terbaca dicatat di sheet "catatan" dan diberitahukan di dashboard.
+ *
+ * Tahun baru (mis. 2027): taruh spreadsheet "LAPORAN KELUHAN DAN GANGGUAN MEDIA 2027" di folder yang sama.
+ * Spreadsheet itu tersambung otomatis saat rekap berikutnya berjalan (ada perubahan di spreadsheet lain)
+ * atau saat spreadsheet REKAP ini dibuka.
  */
 var FOLDER_ID = '16cYhqe1LJtt7G5c4VwS4BReU0oG7av1W';           // APP Ciracas > Laporan gangguan dan keluhan
 var POLA_FILE = /^\s*LAPORAN KELUHAN DAN GANGGUAN MEDIA\s+(\d{4})\s*$/i;
-var SUMBER = {
-  Keluhan: { sheet: /^Daftar Keluhan/i, teks: 'PERMASALAHAN PELAPOR', pulih: 'RECOVERY TIME' },
-  Gangguan: { sheet: /^Daftar Gangguan/i, teks: 'KETERANGAN PELAPOR', pulih: 'DURASI RECOVERY TIME' },
+var KOLOM = {                                                    // judul kolom yang dikenali (huruf besar)
+  no: ['NO LAPORAN', 'NOMOR LAPORAN', 'NO. LAPORAN'],
+  tgl: ['TGL LAPOR', 'TANGGAL LAPOR', 'TGL LAPORAN', 'TANGGAL LAPORAN', 'WAKTU LAPOR'],
+  status: ['STATUS', 'STATUS LAPORAN'],
+  teks: { Keluhan: ['PERMASALAHAN PELAPOR', 'PERMASALAHAN', 'KELUHAN', 'KETERANGAN PELAPOR', 'KETERANGAN'],
+          Gangguan: ['KETERANGAN PELAPOR', 'KETERANGAN', 'PERMASALAHAN PELAPOR', 'PERMASALAHAN', 'GANGGUAN'] },
+  pulih: ['RECOVERY TIME', 'DURASI RECOVERY TIME', 'DURASI RECOVERY', 'DURASI PEMULIHAN', 'DURASI'],
+};
+var jenisTab = function (nama) {
+  var k = /keluhan/i.test(nama), g = /gangguan/i.test(nama);
+  return k && !g ? 'Keluhan' : g && !k ? 'Gangguan' : null;
 };
 var LAP = 'Pekerjaan lapangan', ADM = 'Layanan & administrasi', NA = 'Tanpa keterangan';
 
@@ -42,13 +58,27 @@ function kategori(t) {
 }
 
 // ---------------------------------------------------------------- bantuan
-function jam(s) {
-  var m = String(s == null ? '' : s).match(/^\s*(\d+)\s*-\s*(\d+)\s*:\s*(\d+)\s*:\s*(\d+)/);
-  return m ? (+m[1]) * 24 + (+m[2]) + (+m[3]) / 60 + (+m[4]) / 3600 : null;
+var EPOCH = Date.UTC(1899, 11, 30);
+function jam(s) {                                                // durasi pemulihan -> jam
+  if (s instanceof Date) return (s.getTime() - new Date(1899, 11, 30).getTime()) / 36e5;   // sel durasi Sheets
+  var t = String(s == null ? '' : s).trim(), m;
+  if ((m = t.match(/^(\d+)\s*-\s*(\d+)\s*:\s*(\d+)\s*:\s*(\d+)/))) return (+m[1]) * 24 + (+m[2]) + (+m[3]) / 60 + (+m[4]) / 3600;   // "d - hh:mm:ss"
+  if ((m = t.match(/^(\d+)\s*:\s*(\d+)(?:\s*:\s*(\d+))?$/))) return (+m[1]) + (+m[2]) / 60 + (+(m[3] || 0)) / 3600;                   // "hh:mm(:ss)"
+  return null;
 }
-function tglLapor(s) {                                         // "dd/mm/yyyy HH:MM:SS" -> {y, m, d}
-  var m = String(s == null ? '' : s).match(/^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  return m ? { y: +m[3], m: +m[2], d: +m[1] } : null;
+var BULAN = { JAN: 1, FEB: 2, PEB: 2, MAR: 3, APR: 4, MEI: 5, MAY: 5, JUN: 6, JUL: 7, AGU: 8, AGT: 8, AUG: 8, SEP: 9, OKT: 10, OCT: 10, NOV: 11, NOP: 11, DES: 12, DEC: 12 };
+function tglLapor(v) {                                           // -> {y, m, d} atau null
+  if (v instanceof Date) { var j = new Date(v.getTime() + 7 * 36e5); return { y: j.getUTCFullYear(), m: j.getUTCMonth() + 1, d: j.getUTCDate() }; }
+  var s = String(v == null ? '' : v).trim(), m, y, a, b;
+  if (!s) return null;
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) { y = +m[1]; a = +m[3]; b = +m[2]; }
+  else if ((m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/))) { y = +m[3]; a = +m[1]; b = +m[2]; if (a <= 12 && b > 12) { var x = a; a = b; b = x; } }   // umumnya hari/bulan
+  else if ((m = s.match(/^(\d{1,2})[\s\-]+([A-Za-z]{3,})[\s\-,]+(\d{2,4})/)) && BULAN[m[2].slice(0, 3).toUpperCase()]) { y = +m[3]; a = +m[1]; b = BULAN[m[2].slice(0, 3).toUpperCase()]; }
+  else if (/^\d{5}(\.\d+)?$/.test(s)) { var t = new Date(EPOCH + Number(s) * 864e5); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }; }
+  else return null;
+  if (y < 100) y += 2000;
+  if (b < 1 || b > 12 || a < 1 || a > 31 || y < 2000 || y > 2100) return null;
+  return { y: y, m: b, d: a };
 }
 function median(a) {
   var v = a.filter(function (x) { return x != null; }).sort(function (x, y) { return x - y; });
@@ -68,27 +98,31 @@ var pad = function (n) { return (n < 10 ? '0' : '') + n; };
 // ---------------------------------------------------------------- inti perhitungan (tanpa akses Google, bisa diuji)
 // tabel: [{tahun, jenis, nilai: [[...baris tampilan...]]}] -> objek rekap
 function hitungRekap(tabel) {
-  var B = {}, K = {}, L = {}, R = {}, W = {}, akhir = '', lihatSemua = { Keluhan: {}, Gangguan: {} };
+  var B = {}, K = {}, L = {}, R = {}, W = {}, akhir = '', lihatSemua = { Keluhan: {}, Gangguan: {} }, gagal = [], nGagal = 0;
   tabel.forEach(function (t) {
-    var v = t.nilai, cfg = SUMBER[t.jenis], hi = -1;
-    for (var i = 0; i < Math.min(v.length, 40); i++) {
-      if (String(v[i][0]).trim().toUpperCase() === 'NO' && /LAPORAN/i.test(String(v[i][1]))) { hi = i; break; }
+    var v = t.nilai, hi = -1, h = [];
+    for (var i = 0; i < Math.min(v.length, 40) && hi < 0; i++) {
+      var hh = v[i].map(function (x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().toUpperCase(); });
+      if (KOLOM.no.some(function (n) { return hh.indexOf(n) >= 0; })) { hi = i; h = hh; }
     }
-    if (hi < 0) throw new Error(t.jenis + ' ' + t.tahun + ': baris judul kolom (NO | NO LAPORAN ...) tidak ditemukan');
-    var h = v[hi].map(function (x) { return String(x).trim().toUpperCase(); });
-    var c = function (nama) { var i = h.indexOf(nama); if (i < 0) throw new Error(t.jenis + ' ' + t.tahun + ': kolom ' + nama + ' tidak ditemukan'); return i; };
-    var cNo = c('NO LAPORAN'), cSt = c('STATUS'), cTgl = c('TGL LAPOR'), cTx = c(cfg.teks), cPl = c(cfg.pulih);
-    var lihat = lihatSemua[t.jenis], rk = R[t.tahun + '|' + t.jenis] = R[t.tahun + '|' + t.jenis] || { tahun: t.tahun, jenis: t.jenis, masuk: 0, valid: 0, batal: 0, lap: 0, pulih: [], ganda: 0, awal: '', akhir: '' };
+    if (hi < 0) { gagal.push([t.file || '', t.tab || t.jenis, '', 'judul kolom NO LAPORAN tidak ditemukan; tab dilewati']); return; }
+    var c = function (daftar) { for (var i = 0; i < daftar.length; i++) { var j = h.indexOf(daftar[i]); if (j >= 0) return j; } return -1; };
+    var cNo = c(KOLOM.no), cSt = c(KOLOM.status), cTgl = c(KOLOM.tgl), cTx = c(KOLOM.teks[t.jenis]), cPl = c(KOLOM.pulih);
+    if (cTgl < 0) { gagal.push([t.file || '', t.tab || t.jenis, '', 'kolom TGL LAPOR tidak ditemukan; tab dilewati']); return; }
+    var lihat = lihatSemua[t.jenis];
     for (var r = hi + 1; r < v.length; r++) {
-      var row = v[r], no = String(row[cNo]).trim();
-      if (!/^[KG]\d/.test(no)) continue;
-      if (lihat[no]) { rk.ganda++; continue; }                  // baris ganda (nomor laporan sama)
-      lihat[no] = 1;
-      var d = tglLapor(row[cTgl]); if (!d) continue;
+      var row = v[r], no = String(row[cNo] == null ? '' : row[cNo]).trim().toUpperCase();
+      if (!no || !/\d/.test(no) || KOLOM.no.indexOf(no) >= 0) continue;
+      var d = tglLapor(row[cTgl]);
+      if (!d) { nGagal++; if (gagal.length < 200) gagal.push([t.file || '', t.tab || t.jenis, r + 1, 'tanggal lapor tidak terbaca: "' + String(row[cTgl]) + '" (' + no + ')']); continue; }
       var ymd = d.y + '-' + pad(d.m) + '-' + pad(d.d);
+      if (lihat[no]) { var dup = R[lihat[no]]; if (dup) dup.ganda++; continue; }   // laporan sama sudah dihitung
+      var rkKey = d.y + '|' + t.jenis;
+      lihat[no] = rkKey;
+      var rk = R[rkKey] = R[rkKey] || { tahun: d.y, jenis: t.jenis, masuk: 0, valid: 0, batal: 0, lap: 0, pulih: [], ganda: 0, awal: '', akhir: '' };
       if (ymd > akhir) akhir = ymd;
       if (!rk.awal || ymd < rk.awal) rk.awal = ymd; if (ymd > rk.akhir) rk.akhir = ymd;
-      var batal = /Batal|Dibatal/.test(String(row[cSt])), kt = kategori(row[cTx]), pl = jam(row[cPl]);
+      var batal = cSt >= 0 && /Batal|Dibatal/i.test(String(row[cSt])), kt = kategori(cTx >= 0 ? row[cTx] : ''), pl = cPl >= 0 ? jam(row[cPl]) : null;
       var bk = d.y + '|' + d.m + '|' + t.jenis;
       var b = B[bk] = B[bk] || { tahun: d.y, bulan: d.m, jenis: t.jenis, masuk: 0, batal: 0, valid: 0, lapangan: 0, pulih: [] };
       b.masuk++; rk.masuk++;
@@ -105,7 +139,8 @@ function hitungRekap(tabel) {
   Object.keys(K).forEach(function (kk) { var k = K[kk], j = k.tahun + '|' + k.jenis; totJenis[j] = (totJenis[j] || 0) + k.laporan; });
   var urut = function (a, b) { for (var i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; };
   return {
-    data_sampai: akhir,
+    data_sampai: akhir, baris_tak_terbaca: nGagal,
+    catatan: [['file', 'tab', 'baris', 'catatan']].concat(gagal),
     bulanan: [['tahun', 'bulan', 'jenis', 'masuk', 'batal', 'valid', 'lapangan', 'median_pulih_jam']].concat(
       Object.keys(B).map(function (x) { var b = B[x]; return [b.tahun, b.bulan, b.jenis, b.masuk, b.batal, b.valid, b.lapangan, median(b.pulih)]; }).sort(urut)),
     kategori: [['tahun', 'jenis', 'kategori', 'kelompok', 'laporan', 'persen', 'median_pulih_jam']].concat(
@@ -132,34 +167,47 @@ function tulis(ss, nama, aoa) {
   if (!aoa.length) return;
   var rg = sh.getRange(1, 1, aoa.length, aoa[0].length);
   rg.setNumberFormat('@');                                       // teks apa adanya (tanggal tidak diubah Sheets)
-  sh.getRange(2, 1, Math.max(1, aoa.length - 1), aoa[0].length).setNumberFormat('General');
+  if (aoa.length > 1) sh.getRange(2, 1, aoa.length - 1, aoa[0].length).setNumberFormat('General');
   rg.setValues(aoa.map(function (r) { return r.map(function (x) { return x == null ? '' : x; }); }));
   sh.setFrozenRows(1);
+}
+
+/** Pastikan setiap spreadsheet sumber punya pemicu "saat berubah" (spreadsheet tahun baru tersambung otomatis). */
+function sambungkan(sumber) {
+  var ada = {};
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() !== 'saatBerubah') return;
+    var id = t.getTriggerSourceId();
+    if (ada[id] || !sumber.some(function (s) { return s.id === id; })) ScriptApp.deleteTrigger(t); else ada[id] = 1;   // buang ganda / file yang sudah tidak ada
+  });
+  sumber.forEach(function (s) { if (!ada[s.id]) ScriptApp.newTrigger('saatBerubah').forSpreadsheet(s.id).onChange().create(); });
 }
 
 /** Hitung ulang rekap dari semua spreadsheet sumber dan tulis ke spreadsheet ini. */
 function rekapUlang() {
   var ss = SpreadsheetApp.getActive(), sumber = cariSumber(), tabel = [];
   if (!sumber.length) throw new Error('Tidak ada spreadsheet "LAPORAN KELUHAN DAN GANGGUAN MEDIA <tahun>" di folder sumber.');
+  try { sambungkan(sumber); } catch (e) { console.warn('Pemicu: ' + e.message); }
   sumber.forEach(function (s) {
-    var src = SpreadsheetApp.openById(s.id);
-    Object.keys(SUMBER).forEach(function (jenis) {
-      var sh = src.getSheets().filter(function (x) { return SUMBER[jenis].sheet.test(x.getName()); })[0];
-      if (sh) tabel.push({ tahun: s.tahun, jenis: jenis, nilai: sh.getDataRange().getDisplayValues() });
+    SpreadsheetApp.openById(s.id).getSheets().forEach(function (sh) {
+      var jenis = jenisTab(sh.getName());
+      if (jenis && sh.getLastRow() > 0) tabel.push({ tahun: s.tahun, jenis: jenis, file: s.nama, tab: sh.getName(), nilai: sh.getDataRange().getValues() });
     });
   });
   var h = hitungRekap(tabel);
-  ['bulanan', 'kategori', 'lapangan_bulanan', 'ringkasan', 'kwh_bulanan'].forEach(function (n) { tulis(ss, n, h[n]); });
+  ['bulanan', 'kategori', 'lapangan_bulanan', 'ringkasan', 'kwh_bulanan', 'catatan'].forEach(function (n) { tulis(ss, n, h[n]); });
   var info = ss.getSheetByName('info') || ss.insertSheet('info');
   info.clearContents();
   var isi = [['kunci', 'nilai'], ['data_sampai', h.data_sampai],
     ['diperbarui', Utilities.formatDate(new Date(), 'Asia/Jakarta', "yyyy-MM-dd'T'HH:mm:ss")],
-    ['sumber', sumber.map(function (s) { return s.nama; }).join(' | ')], ['versi', '2']];
+    ['baris_tak_terbaca', String(h.baris_tak_terbaca)],
+    ['tahun_sumber', sumber.map(function (s) { return s.tahun; }).join(',')],
+    ['sumber', sumber.map(function (s) { return s.nama; }).join(' | ')], ['versi', '3']];
   info.getRange(1, 1, isi.length, 2).setNumberFormat('@').setValues(isi);
   info.setFrozenRows(1);
 }
 
-/** Dipanggil otomatis saat isi spreadsheet sumber berubah (isian, tempelan, hapus/tambah baris). */
+/** Dipanggil otomatis saat isi spreadsheet sumber berubah (isian, tempelan, hapus/tambah baris atau tab). */
 function saatBerubah(e) {
   var cache = CacheService.getScriptCache(), lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) { cache.put('ulang', '1', 600); return; }   // sedang menghitung: ulangi setelah selesai
@@ -168,10 +216,15 @@ function saatBerubah(e) {
   } finally { lock.releaseLock(); }
 }
 
-/** Jalankan SEKALI (dan lagi bila ada spreadsheet tahun baru di folder sumber). */
+/** Menu di spreadsheet REKAP. Membuka spreadsheet ini juga menyambungkan spreadsheet tahun baru. */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Rekap keluhan').addItem('Perbarui sekarang', 'saatBerubah').addItem('Pasang / sambungkan ulang', 'pasang').addToUi();
+  try { var s = cariSumber(), ada = ScriptApp.getProjectTriggers().map(function (t) { return t.getTriggerSourceId(); });
+    if (s.some(function (x) { return ada.indexOf(x.id) < 0; })) saatBerubah(); } catch (e) { /* belum diizinkan: jalankan pasang() */ }
+}
+
+/** Jalankan SEKALI setelah script ditempel (mengizinkan akses, memasang pemicu, membuat rekap pertama). */
 function pasang() {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'saatBerubah') ScriptApp.deleteTrigger(t); });
-  cariSumber().forEach(function (s) { ScriptApp.newTrigger('saatBerubah').forSpreadsheet(s.id).onChange().create(); });
   rekapUlang();
   SpreadsheetApp.getActive().toast('Rekap otomatis terpasang untuk ' + cariSumber().length + ' spreadsheet.', 'Rekap keluhan', 8);
 }
