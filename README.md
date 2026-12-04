@@ -82,3 +82,11 @@ data terenkripsi tidak bisa dibuka lagi — buat ulang dengan `tools/kunci_dashb
 Mengganti kata sandi tidak mengeluarkan perangkat yang memakai "Ingat di perangkat ini"; untuk mencabut semua akses, buat kunci data baru (alat yang sama).
 
 Tab **Peraturan TEL** punya kata sandi tambahan sendiri (daftar dokumen di `data/peraturan.enc`, dibuat dengan `tools/enkrip_peraturan.py`).
+
+## Menu "Analisis keluhan & gangguan"
+Membandingkan laporan pelanggan dari EIS (Daftar Keluhan/Gangguan Berdasarkan Media) dengan realisasi penggantian kWh meter dari spreadsheet kontrak. Data rekap ada di `data/keluhan/ringkasan.enc` (terenkripsi kunci data dashboard, tanpa nama/alamat/IDPEL pelanggan).
+
+Memperbarui data:
+1. Unduh sebagai .xlsx: "LAPORAN KELUHAN DAN GANGGUAN MEDIA 2025" dan "… 2026" (ekspor EIS), serta spreadsheet kontrak penggantian APP ke satu folder (nama file memuat nomor SPJ, mis. `0032.Pj_2026 PT ANGGADA PERKASA TEHNIK.xlsx`).
+2. Jalankan `python3 tools/olah_keluhan.py EIS_2025.xlsx EIS_2026.xlsx FOLDER_KONTRAK` → menghasilkan `data/keluhan/ringkasan.json`.
+3. Buka `atur-sandi.html` → buka kunci → bagian 5 → pilih `ringkasan.json` → **Buat file ringkasan.enc**, lalu unggah ke folder `data/keluhan` di GitHub. File `.json` jangan diunggah.

@@ -45,9 +45,10 @@
     if (!TABS.includes(id)) id = TABS[0];
     links.forEach((a) => { const on = a.dataset.nav === id; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.querySelectorAll('#dash-root [data-tab]').forEach((s) => { s.hidden = s.dataset.tab !== id; });
+    document.body.dataset.tab = id;
     if (scroll) window.scrollTo({ top: 0 });
     // grafik di tab yang baru tampil digambar ulang setelah punya lebar
-    requestAnimationFrame(() => { dash.setParams({}); if (id === 'dil' && window.DIL_GAMBAR) window.DIL_GAMBAR(); if (id === 'materi' && window.MATERI_GAMBAR) window.MATERI_GAMBAR(); if (id === 'peraturan' && window.PERATURAN_GAMBAR) window.PERATURAN_GAMBAR(); });
+    requestAnimationFrame(() => { dash.setParams({}); if (id === 'dil' && window.DIL_GAMBAR) window.DIL_GAMBAR(); if (id === 'materi' && window.MATERI_GAMBAR) window.MATERI_GAMBAR(); if (id === 'peraturan' && window.PERATURAN_GAMBAR) window.PERATURAN_GAMBAR(); if (id === 'keluhan' && window.KELUHAN_GAMBAR) window.KELUHAN_GAMBAR(); });
   };
   links.forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();

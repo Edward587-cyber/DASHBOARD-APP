@@ -474,6 +474,49 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .rp-nav a { font-weight: 600; }
 .rp-nav a.on { font-weight: 700; }
 #dash-root .rp-cap, #dash-root .rp-take { line-height: 1.5; }
+/* ---------- tab Analisis keluhan & gangguan ---------- */
+body[data-tab="keluhan"] #atas { display: none; }
+#dash-root .kl { --kl-tua: #9ec1e6; gap: 22px; }
+#dash-root .kl-head { display: flex; flex-direction: column; gap: 8px; }
+#dash-root .kl-head h1 { margin: 0; font-family: var(--font-heading); font-weight: 800; letter-spacing: -.02em; font-size: clamp(1.8rem, 3vw, 2.6rem); color: var(--color-fg); text-transform: none; }
+#dash-root .kl-head .rp-take { max-width: 80ch; font-size: 1.05rem; }
+#dash-root .kl-wait .val { color: var(--color-fg-muted); }
+#dash-root .kl-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: 18px; align-items: start; }
+#dash-root .kl-no { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-right: 10px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: .9rem; font-weight: 800; vertical-align: 2px; }
+#dash-root .kl-ch { min-height: 300px; }
+#dash-root .kl-ch.tall { min-height: 320px; }
+#dash-root .kl-ax line { stroke: var(--cds-chart-grid); }
+#dash-root .kl-arti { margin: 0; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 0 10px 10px 0; font-size: .92rem; line-height: 1.55; color: var(--color-fg); }
+#dash-root .kl-arti:empty { display: none; }
+#dash-root .rp-legend i.kl-garis { height: 3px; width: 16px; border-radius: 2px; }
+#dash-root .kl-hbs { display: flex; flex-direction: column; gap: 10px; }
+#dash-root .kl-hb-top { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; }
+#dash-root .kl-hb-top .v { font-family: var(--font-mono); color: var(--color-fg-muted); white-space: nowrap; font-size: .85rem; }
+#dash-root .kl-hb-tr { height: 10px; margin-top: 4px; border-radius: 5px; background: var(--cds-chart-grid); overflow: hidden; }
+#dash-root .kl-hb-tr i { display: block; height: 100%; border-radius: 5px; }
+#dash-root .kl-stats .n { font-size: 1.35rem; font-weight: 700; }
+#dash-root .kl-stats small { color: var(--color-fg-muted); font-size: .8rem; line-height: 1.4; }
+#dash-root .kl-sms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 14px; }
+#dash-root .kl-sm { position: relative; border: 1px solid var(--color-border-line); border-radius: 12px; padding: 12px 14px 6px; background: var(--color-panel-2); }
+#dash-root .kl-sm svg { display: block; overflow: visible; }
+#dash-root .kl-sm text { fill: var(--color-fg-muted); font-size: 12px; font-family: var(--font-mono); }
+#dash-root .kl-sm text.strong { fill: var(--color-fg); font-weight: 600; }
+#dash-root .kl-sm-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .9rem; }
+#dash-root .kl-tag { font-size: .78rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--color-hover); color: var(--color-fg-muted); white-space: nowrap; }
+#dash-root .kl-tag.ok { background: #e7f6ec; color: var(--color-ok); }
+#dash-root .kl-tag.bad { background: #fdecec; color: var(--color-bad); }
+#dash-root .kl-pts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 12px; }
+#dash-root .kl-pt { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--color-border-line); border-radius: 12px; background: var(--color-panel-2); }
+#dash-root .kl-pt b { display: block; font-size: .95rem; margin-bottom: 4px; }
+#dash-root .kl-pt p { margin: 0; color: var(--color-fg-muted); font-size: .88rem; line-height: 1.55; }
+#dash-root .kl-ic { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .85rem; color: #fff; background: var(--color-fg-muted); }
+#dash-root .kl-pt.ok .kl-ic { background: var(--color-ok); }
+#dash-root .kl-pt.warn .kl-ic { background: var(--color-warn); }
+#dash-root .kl-pt.bad .kl-ic { background: var(--color-bad); }
+#dash-root .kl-pt.info .kl-ic { background: var(--accent); }
+#dash-root .kl-det summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--accent); }
+#dash-root .kl-det[open] summary { margin-bottom: 10px; }
+#dash-root details.rp-card.kl-det { display: block; }
 </style>
 </head>
 <body class="terkunci">
@@ -504,6 +547,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
     <a href="#alasan" data-nav="alasan"><span aria-hidden="true">≋</span>Cluster alasan penggantian</a>
     <a href="#penyebab" data-nav="penyebab"><span aria-hidden="true">⚑</span>Penyebab per umur</a>
     <a href="#tren" data-nav="tren"><span aria-hidden="true">↗</span>Tren bulanan</a>
+    <a href="#keluhan" data-nav="keluhan"><span aria-hidden="true">⚡</span>Analisis keluhan &amp; gangguan</a>
     <a href="#materi" data-nav="materi"><span aria-hidden="true">▤</span>Materi presentasi</a>
     <a href="#peraturan" data-nav="peraturan"><span aria-hidden="true">§</span>Peraturan TEL</a>
     <a href="#catatan" data-nav="catatan"><span aria-hidden="true">Σ</span>Catatan</a>
@@ -941,6 +985,95 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
     </dialog>
   </section>
 
+  <section class="rp-sec kl" id="keluhan" data-tab="keluhan" aria-labelledby="kl-judul">
+    <header class="kl-head">
+      <p class="rp-eyebrow">Analisis · UP3 Ciracas</p>
+      <h1 id="kl-judul">Keluhan &amp; Gangguan Pelanggan</h1>
+      <p class="rp-take" id="kl-take">Memuat data…</p>
+      <p class="rp-cap" id="kl-periode"></p>
+    </header>
+    <div id="kl-err" class="rp-banner" role="alert" hidden></div>
+
+    <div class="rp-kpis kl-wait" aria-label="Ringkasan keluhan dan gangguan">
+      <div class="rp-kpi" id="kl-k-kel"><span class="lbl">Keluhan pelanggan</span><span class="val">—</span><span class="sub"></span></div>
+      <div class="rp-kpi" id="kl-k-ggn"><span class="lbl">Gangguan dilaporkan</span><span class="val">—</span><span class="sub"></span></div>
+      <div class="rp-kpi" id="kl-k-lap"><span class="lbl">Perlu turun ke lapangan</span><span class="val">—</span><span class="sub"></span></div>
+      <div class="rp-kpi" id="kl-k-pulih"><span class="lbl">Waktu pulih gangguan (median)</span><span class="val">—</span><span class="sub"></span></div>
+    </div>
+
+    <div class="kl-grid2">
+      <div class="rp-card" id="kl-c-tren">
+        <div class="rp-ch"><h3><span class="kl-no">1</span>Bagaimana tren laporan?</h3></div>
+        <div class="rp-toolbar">
+          <div class="rp-seg" id="kl-tren-seg" role="group" aria-label="Pilih jenis laporan">
+            <button type="button" data-v="keluhan" aria-pressed="true">Keluhan per tahun</button>
+            <button type="button" data-v="gangguan" aria-pressed="false">Gangguan <span id="kl-tren-y"></span></button>
+          </div>
+          <div class="rp-legend" id="kl-tren-leg"></div>
+        </div>
+        <p class="rp-cap" id="kl-tren-cap"></p>
+        <div class="rp-chart kl-ch" id="kl-tren"></div>
+        <p class="kl-arti" id="kl-tren-arti"></p>
+      </div>
+
+      <div class="rp-card" id="kl-c-kat">
+        <div class="rp-ch"><h3><span class="kl-no">2</span>Masalah apa yang paling sering?</h3></div>
+        <div class="rp-toolbar">
+          <div class="rp-seg" id="kl-kat-seg" role="group" aria-label="Pilih data">
+            <button type="button" data-v="2026|Gangguan" aria-pressed="true">Gangguan 2026</button>
+            <button type="button" data-v="2026|Keluhan" aria-pressed="false">Keluhan 2026</button>
+            <button type="button" data-v="2025|Keluhan" aria-pressed="false">Keluhan 2025</button>
+          </div>
+        </div>
+        <div class="rp-legend"><span><i style="background:var(--c1)"></i>Perlu pekerjaan lapangan (berbiaya)</span><span><i style="background:var(--c2)"></i>Layanan &amp; administrasi</span><span><i style="background:var(--cds-chart-muted)"></i>Tanpa keterangan</span></div>
+        <div class="kl-hbs" id="kl-kat" role="list" aria-label="Jumlah laporan per jenis masalah"></div>
+        <p class="kl-arti" id="kl-kat-arti"></p>
+        <details class="kl-det"><summary>Lihat tabel rincian</summary>
+          <div class="rp-tablebox"><table class="rp-table"><thead><tr><th class="l">Jenis masalah</th><th class="l">Kelompok</th><th>Laporan</th><th>Porsi</th><th>Median pulih (menit)</th></tr></thead><tbody id="kl-kat-tbl"></tbody></table></div>
+        </details>
+      </div>
+    </div>
+
+    <div class="rp-card" id="kl-c-kwh">
+      <div class="rp-ch"><h3><span class="kl-no">3</span>Apakah biaya penggantian kWh meter sejalan dengan laporan? (<span id="kl-kwh-y"></span>)</h3><p class="rp-cap">Batang = meter yang diganti pelaksana kontrak. Garis = laporan "kWh meter bermasalah" dari keluhan + gangguan.</p></div>
+      <div class="rp-clu kl-stats">
+        <div id="kl-s-ganti"><span class="rp-cap">Meter diganti</span><span class="n">—</span><small></small></div>
+        <div id="kl-s-biaya"><span class="rp-cap">Biaya jasa penggantian</span><span class="n">—</span><small></small></div>
+        <div id="kl-s-rusak"><span class="rp-cap">Karena meter rusak</span><span class="n">—</span><small></small></div>
+        <div id="kl-s-r"><span class="rp-cap">Keterkaitan (korelasi)</span><span class="n">—</span><small></small></div>
+      </div>
+      <div class="rp-legend" id="kl-kwh-leg"></div>
+      <div class="rp-chart kl-ch tall" id="kl-kwh"></div>
+      <p class="kl-arti" id="kl-kwh-arti"></p>
+      <details class="kl-det"><summary>Lihat realisasi per kontrak</summary>
+        <div class="rp-tablebox"><table class="rp-table"><thead><tr><th class="l">Kontrak</th><th>Meter diganti</th><th>Karena rusak</th><th>Biaya jasa (belum PPN)</th></tr></thead><tbody id="kl-kon-tbl"></tbody></table></div>
+      </details>
+    </div>
+
+    <div class="rp-card" id="kl-c-lap">
+      <div class="rp-ch"><h3><span class="kl-no">4</span>Tren masalah yang memerlukan biaya lapangan (<span id="kl-lap-y"></span>)</h3><p class="rp-cap">Keluhan + gangguan per bulan. Label kanan atas membandingkan 2 bulan terakhir dengan rata-rata bulan sebelumnya. Skala tiap panel berbeda.</p></div>
+      <div class="kl-sms" id="kl-lap"></div>
+    </div>
+
+    <div class="rp-card" id="kl-c-simpul">
+      <div class="rp-ch"><h3>Kesimpulan &amp; saran</h3></div>
+      <ul class="kl-pts" id="kl-simpul"></ul>
+    </div>
+
+    <details class="rp-card kl-det" id="kl-catatan">
+      <summary>Cara membaca &amp; catatan data</summary>
+      <ul class="rp-notes">
+        <li><b>Perlu pekerjaan lapangan</b> = laporan tentang kWh meter (periksa, error, blank, mati), MCB, kabel SR/JTR, tiang, pohon, tegangan atau padam. Kelompok ini menimbulkan biaya petugas dan/atau material. <b>Layanan &amp; administrasi</b> = token, tagihan/tunggakan, pasang baru/ubah daya, info &amp; promo.</li>
+        <li>Jenis masalah dikelompokkan dari kata kunci pada teks laporan EIS, sehingga hasilnya perkiraan. Laporan tanpa teks masuk "Tanpa keterangan". Laporan berstatus batal dan baris ganda (nomor laporan sama) tidak dihitung.</li>
+        <li>Data gangguan 2025 hanya tersedia untuk Desember 2025.</li>
+        <li><b>Penggantian meter</b> dari spreadsheet kontrak penggantian APP (sheet PASKA 1 PHASA, PRABAYAR 1/3 PHASA) menurut tanggal penggantian; bila kosong, tanggal input. "Karena rusak" = alasan berisi rusak, relay, keypad, LCD/display, terbakar, macet, buram, error dan sejenisnya; selebihnya program meter tua.</li>
+        <li><b>Biaya jasa</b> = tarif RAB tiap kontrak untuk bongkar + pasang kWh meter, segel dan foto, belum PPN dan belum termasuk harga meter. Kontrak PFK geser meter tidak dihitung.</li>
+        <li><b>Korelasi</b> dihitung antara laporan kWh meter tiap bulan dan jumlah meter yang sudah diganti sampai 2 bulan sebelumnya. Nilai mendekati −1 berarti makin banyak meter diganti, makin sedikit laporan.</li>
+        <li>Data diperbarui dengan tools/olah_keluhan.py (lihat README).</li>
+      </ul>
+    </details>
+  </section>
+
   <section class="rp-sec" id="catatan" data-tab="catatan">
     <h2>Catatan perhitungan</h2>
     <ul class="rp-notes">
@@ -959,7 +1092,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script>window.DIL_VERSI = "202412-202609-5";</script>
-<script src="gerbang.js?v=20261203-2"></script>
+<script>window.DIL_VERSI = "202412-202609-5"; window.KELUHAN_VERSI = "20261203-1";</script>
+<script src="gerbang.js?v=20261204-1"></script>
 </body>
 </html>

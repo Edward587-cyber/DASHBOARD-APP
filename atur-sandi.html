@@ -85,6 +85,21 @@ code { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; p
     <p class="msg" id="m-config"></p>
   </section>
 
+  <section id="s-keluhan" hidden>
+    <h2>5. Data analisis keluhan &amp; gangguan (opsional)</h2>
+    <p>Untuk memperbarui menu <b>Analisis keluhan &amp; gangguan</b>. Pilih file <code>ringkasan.json</code> hasil <code>tools/olah_keluhan.py</code>, lalu buat file <code>ringkasan.enc</code>. File dienkripsi di browser ini; isi <code>ringkasan.json</code> tidak dikirim ke mana pun.</p>
+    <label>File ringkasan.json<input id="f-keluhan" type="file" accept="application/json,.json"></label>
+    <button type="button" class="btn" id="b-keluhan">Buat file ringkasan.enc</button>
+    <p class="msg" id="m-keluhan"></p>
+    <div id="langkah-keluhan" hidden>
+      <ol>
+        <li>Buka <a href="https://github.com/Edward587-cyber/DASHBOARD-APP/upload/main/data/keluhan" target="_blank" rel="noopener">GitHub → DASHBOARD-APP → folder data/keluhan → Upload files</a>.</li>
+        <li>Tarik file <code>ringkasan.enc</code> yang barusan terunduh ke halaman itu (nama file harus persis <code>ringkasan.enc</code>).</li>
+        <li>Klik <b>Commit changes</b>. Sekitar 1 menit kemudian data baru tampil (muat ulang dashboard).</li>
+      </ol>
+    </div>
+  </section>
+
   <p>Kembali ke <a href="./">dashboard</a>.</p>
 </main>
 <script>
@@ -131,7 +146,7 @@ code { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; p
       try { cfg = await bukaConfig(k); } catch (e) { throw new Error(cara === 'pulih' ? 'Kunci pemulihan salah.' : 'Gagal membuka pengaturan.'); }
       K = k;
       $('#config').value = JSON.stringify(JSON.parse(cfg), null, 2);
-      ['#s-ganti', '#s-pulih', '#s-config'].forEach((s) => { $(s).hidden = false; });
+      ['#s-ganti', '#s-pulih', '#s-config', '#s-keluhan'].forEach((s) => { $(s).hidden = false; });
       pesan(m, 'Terbuka. Silakan ganti kata sandi atau ubah pengaturan di bawah.', true);
       $('#sandi-baru').focus();
     } catch (e) { pesan(m, e.message, false); }
@@ -162,6 +177,20 @@ code { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; p
     const out = new Uint8Array(4 + 12 + ct.length); out.set(te.encode('DK01')); out.set(iv, 4); out.set(ct, 16);
     unduh('config.enc', out, 'application/octet-stream');
     pesan(m, 'File config.enc dibuat. Unggah ke folder data di GitHub (Upload files → Commit changes).', true);
+  });
+  $('#b-keluhan').addEventListener('click', async () => {
+    const m = $('#m-keluhan'), f = $('#f-keluhan').files[0];
+    if (!f) return pesan(m, 'Pilih file ringkasan.json dulu.', false);
+    let obj; try { obj = JSON.parse(await f.text()); } catch (e) { return pesan(m, 'Bukan file JSON yang valid: ' + e.message, false); }
+    if (!Array.isArray(obj.bulanan) || !Array.isArray(obj.kategori) || !obj.data_sampai) return pesan(m, 'Ini bukan ringkasan.json dari tools/olah_keluhan.py.', false);
+    const raw = await new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await crypto.subtle.importKey('raw', K, 'AES-GCM', false, ['encrypt']);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, raw));
+    const out = new Uint8Array(4 + 12 + ct.length); out.set(te.encode('DK01')); out.set(iv, 4); out.set(ct, 16);
+    unduh('ringkasan.enc', out, 'application/octet-stream');
+    pesan(m, 'File ringkasan.enc dibuat (data s.d. ' + obj.data_sampai + ').', true);
+    $('#langkah-keluhan').hidden = false;
   });
   $('#sandi-lama').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#b-buka').click(); });
   $('#kunci-pulih').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#b-buka').click(); });
