@@ -89,11 +89,11 @@
       tile('Meter bukan target' + lbl, sum(nt, 'jumlah'), nf.format(sum(nt, 'terganti')) + ' terganti (' + pf.format(sum(nt, 'jumlah') ? sum(nt, 'terganti') / sum(nt, 'jumlah') : 0) + ')');
     }
     tile('Sisa target belum diganti' + lbl, sum(tAll, 'belum'), 'dari ' + nf.format(sum(tAll, 'jumlah')) + ' meter target');
-    tile('Semua meter terganti' + lbl, sum(rj, 'terganti'), per(S.ring.periode_awal) + ' → hari ini, semua umur' + (sum(rj, 'kontrak') ? ' · ' + nf.format(sum(rj, 'kontrak')) + ' dari sheet kontraktor' : ''));
+    tile('Semua meter terganti' + lbl, sum(rj, 'terganti'), per(S.ring.periode_awal) + ' → hari ini, semua umur' + (sum(rj, 'kontrak') ? ' · ' + nf.format(sum(rj, 'kontrak')) + ' dari sheet kontraktor & FSO Yantek' : ''));
     const cap = $('#dil-periode');
     if (cap) {
       const H = LIVE.hasil, d = dash.data('idpel_ganti');
-      const live = H ? ' · realtime: ' + nf.format(H.total) + ' meter dari sheet 4 kontrak belum tercatat di DIL ' + S.ring.periode_akhir + ' ikut dihitung terganti (dimuat ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ')'
+      const live = H ? ' · realtime: ' + nf.format(H.total) + ' meter dari sheet 4 kontraktor & FSO Yantek belum tercatat di DIL ' + S.ring.periode_akhir + ' ikut dihitung terganti (dimuat ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ')'
         : d.status === 'loading' ? ' · memuat realisasi kontraktor…' : '';
       cap.textContent = 'DIL ' + S.ring.periode_awal + ' → ' + S.ring.periode_akhir + ' · ' + nf.format(S.ring.populasi) + ' pelanggan aktif · umur dihitung terhadap tahun ' + S.ring.tahun_acuan_umur + live;
     }
