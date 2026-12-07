@@ -1,7 +1,8 @@
 /**
  * REKAP OTOMATIS untuk menu "Analisis keluhan & gangguan" (DASHBOARD-APP).
  *
- * Dipasang di spreadsheet "REKAP DASHBOARD KELUHAN" (Ekstensi > Apps Script), lalu jalankan pasang() sekali.
+ * Dipasang di spreadsheet "REKAP DASHBOARD KELUHAN" (Ekstensi > Apps Script) atau sebagai proyek tersendiri
+ * di script.google.com, lalu jalankan pasang() sekali. ID spreadsheet REKAP tampil di Log eksekusi.
  * Setiap ada isian / tempelan / hapus baris di spreadsheet "LAPORAN KELUHAN DAN GANGGUAN MEDIA <tahun>"
  * di folder Laporan gangguan dan keluhan, rekap dihitung ulang dan ditulis ke spreadsheet ini.
  * Spreadsheet ini hanya berisi angka rekap (tanpa nama, alamat, telepon pelanggan); dashboard membacanya
@@ -156,6 +157,22 @@ function hitungRekap(tabel) {
 }
 
 // ---------------------------------------------------------------- Google Sheets
+var NAMA_REKAP = 'REKAP DASHBOARD KELUHAN';
+/** Spreadsheet tujuan rekap. Script boleh menempel di spreadsheet REKAP (Ekstensi > Apps Script)
+ *  atau berdiri sendiri (script.google.com): bila berdiri sendiri, spreadsheet bernama NAMA_REKAP
+ *  dicari di folder sumber (dibuat otomatis bila belum ada). */
+function rekapSS() {
+  var ss = null;
+  try { ss = SpreadsheetApp.getActive(); } catch (e) { ss = null; }
+  if (ss) return ss;
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('REKAP_ID');
+  if (id) { try { return SpreadsheetApp.openById(id); } catch (e) { props.deleteProperty('REKAP_ID'); } }
+  var folder = DriveApp.getFolderById(FOLDER_ID), it = folder.getFilesByName(NAMA_REKAP);
+  if (it.hasNext()) ss = SpreadsheetApp.openById(it.next().getId());
+  else { ss = SpreadsheetApp.create(NAMA_REKAP); DriveApp.getFileById(ss.getId()).moveTo(folder); }
+  props.setProperty('REKAP_ID', ss.getId());
+  return ss;
+}
 function cariSumber() {
   var out = [], it = DriveApp.getFolderById(FOLDER_ID).getFilesByType(MimeType.GOOGLE_SHEETS);
   while (it.hasNext()) { var f = it.next(), m = f.getName().match(POLA_FILE); if (m) out.push({ id: f.getId(), nama: f.getName(), tahun: +m[1] }); }
@@ -185,7 +202,7 @@ function sambungkan(sumber) {
 
 /** Hitung ulang rekap dari semua spreadsheet sumber dan tulis ke spreadsheet ini. */
 function rekapUlang() {
-  var ss = SpreadsheetApp.getActive(), sumber = cariSumber(), tabel = [];
+  var ss = rekapSS(), sumber = cariSumber(), tabel = [];
   if (!sumber.length) throw new Error('Tidak ada spreadsheet "LAPORAN KELUHAN DAN GANGGUAN MEDIA <tahun>" di folder sumber.');
   try { sambungkan(sumber); } catch (e) { console.warn('Pemicu: ' + e.message); }
   sumber.forEach(function (s) {
@@ -226,7 +243,9 @@ function onOpen() {
 /** Jalankan SEKALI setelah script ditempel (mengizinkan akses, memasang pemicu, membuat rekap pertama). */
 function pasang() {
   rekapUlang();
-  SpreadsheetApp.getActive().toast('Rekap otomatis terpasang untuk ' + cariSumber().length + ' spreadsheet.', 'Rekap keluhan', 8);
+  var ss = rekapSS(), pesan = 'Rekap otomatis terpasang untuk ' + cariSumber().length + ' spreadsheet. ID spreadsheet REKAP: ' + ss.getId();
+  console.log(pesan + '  (' + ss.getUrl() + ')');
+  try { ss.toast(pesan, 'Rekap keluhan', 10); } catch (e) { /* script berdiri sendiri */ }
 }
 
 if (typeof module !== 'undefined') module.exports = { hitungRekap: hitungRekap, kategori: kategori };   // untuk uji di Node
