@@ -518,6 +518,17 @@ body[data-tab="keluhan"] #atas { display: none; }
 #dash-root .kl-det summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--accent); }
 #dash-root .kl-det[open] summary { margin-bottom: 10px; }
 #dash-root details.rp-card.kl-det { display: block; }
+#dash-root .kl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#dash-root .kl-meta .rp-cap { margin: 0; }
+#dash-root .kl-live { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700; white-space: nowrap; cursor: help; background: var(--color-hover); color: var(--color-fg-muted); border: 1px solid var(--color-border-line); }
+#dash-root .kl-live i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex: none; }
+#dash-root .kl-live.hidup { background: #e7f6ec; color: #137a3a; border-color: #b7e3c6; }
+#dash-root .kl-live.galat { background: #fdecec; color: var(--color-bad); border-color: #f5c2c2; }
+@media (prefers-reduced-motion: no-preference) {
+  #dash-root .kl-live.hidup i { animation: kl-kedip 1.4s ease-in-out infinite; }
+  #dash-root .kl-live.galat i { animation: kl-kedip 1s ease-in-out infinite; }
+}
+@keyframes kl-kedip { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 currentColor; } 50% { opacity: .35; box-shadow: 0 0 0 4px transparent; } }
 #dash-root .kl .rp-toolbar { justify-content: flex-start; gap: 10px 18px; }
 #dash-root .kl .rp-dd select { min-width: 10rem; }
 #dash-root .kl .rp-dds, #dash-root .kl .rp-dd { max-width: 100%; min-width: 0; }
@@ -996,7 +1007,7 @@ body[data-tab="keluhan"] #atas { display: none; }
       <p class="rp-eyebrow">Analisis · UP3 Ciracas</p>
       <h1 id="kl-judul">Keluhan &amp; Gangguan Pelanggan</h1>
       <p class="rp-take" id="kl-take">Memuat data…</p>
-      <p class="rp-cap" id="kl-periode"></p>
+      <div class="kl-meta"><span class="kl-live mati" id="kl-live" role="status"><i></i>Memuat…</span><p class="rp-cap" id="kl-periode"></p></div>
     </header>
     <div id="kl-err" class="rp-banner" role="alert" hidden></div>
     <p class="rp-cap kl-note" id="kl-warn" role="status" hidden></p>

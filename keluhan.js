@@ -123,8 +123,9 @@
   // ---------- kartu atas ----------
   function gambarAtas() {
     const d = S.d, A = S.a;
-    $('#kl-periode').textContent = 'Data keluhan s.d. ' + new Date(d.data_sampai + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) +
-      ' · perbandingan memakai bulan lengkap ' + A.rentang + ' · laporan batal tidak dihitung · ' + teksSumber();
+    $('#kl-periode').textContent = 'Data s.d. ' + new Date(d.data_sampai + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) +
+      ' · dibandingkan ' + A.rentang + ' · tanpa laporan batal';
+    gambarLencana();
     const I = LIVE.aktif && LIVE.info ? LIVE.info : null, war = [];
     if (I && Number(I.baris_tak_terbaca) > 0) war.push(f0(Number(I.baris_tak_terbaca)) + ' baris di spreadsheet keluhan/gangguan tidak terbaca (tanggal lapor kosong/format tidak dikenali) dan tidak dihitung. Rinciannya ada di sheet "catatan" pada spreadsheet REKAP DASHBOARD KELUHAN.');
     const thNow = new Date().getFullYear();
@@ -366,6 +367,16 @@
   //    Apps Script setiap kali spreadsheet keluhan/gangguan diubah (tools/apps-script/rekap_keluhan.gs).
   //    Bila tersedia, bagian laporan memakai data ini sehingga isian baru langsung tampil.
   const LIVE = { aktif: false, diperbarui: '', dimuat: 0, galat: '' };
+  // lencana status sumber data: lampu hijau berkedip = realtime, abu-abu = rekap tersimpan, merah = gagal
+  function gambarLencana() {
+    const el = $('#kl-live'); if (!el) return;
+    const C = window.DASH_CONFIG || {}, jam = (t) => new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    let cls = 'mati', teks = 'Data tersimpan', judul = 'Belum tersambung ke spreadsheet rekap';
+    if (LIVE.aktif) { cls = 'hidup'; teks = 'Realtime · ' + jam(LIVE.diperbarui); judul = 'Laporan dibaca langsung dari spreadsheet; rekap terakhir diperbarui ' + jam(LIVE.diperbarui) + (GL.n ? '. Penggantian meter realtime dari ' + GL.n + ' kontrak.' : '.'); }
+    else if (C.keluhanRekapId && LIVE.galat) { cls = 'galat'; teks = 'Gagal tersambung'; judul = 'Spreadsheet rekap gagal dibaca: ' + LIVE.galat + '. Menampilkan data tersimpan.'; }
+    el.className = 'kl-live ' + cls; el.title = judul; el.setAttribute('aria-label', judul);
+    el.replaceChildren(h('i', null), document.createTextNode(teks));
+  }
   function teksSumber() {
     const C = window.DASH_CONFIG || {};
     const ganti = GL.n ? ' · penggantian meter realtime dari sheet ' + GL.n + ' kontrak' : '';
