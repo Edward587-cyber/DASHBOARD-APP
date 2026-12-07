@@ -287,16 +287,16 @@ body { background: var(--color-bg); }
 #dash-root .mg td { padding: 2px 4px; }
 #dash-root .mg input { padding: 5px 7px; font-family: var(--font-mono); }
 /* slide (selalu terang, 1280x720) */
-.sl { width: 1280px; height: 720px; background: linear-gradient(180deg, #ffffff 0%, #f3f8fe 100%); color: #1b2b40; font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif; display: flex; flex-direction: column; position: relative; overflow: hidden; box-sizing: border-box; }
+.sl { width: 1280px; height: 720px; background: #ffffff url("sl-bg.jpg") center / 1280px 720px no-repeat; color: #1b2b40; font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif; display: flex; flex-direction: column; position: relative; overflow: hidden; box-sizing: border-box; }
 .sl * { box-sizing: border-box; }
-.sl::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: linear-gradient(90deg, #0b2a5b, #1565c0 60%, #fbc02d); }
-.sl-top { display: flex; justify-content: space-between; align-items: flex-start; padding: 26px 44px 8px; }
+.sl::after { content: none; }
+.sl-top { display: flex; justify-content: space-between; align-items: flex-start; padding: 58px 64px 8px; }
 .sl-title { font-size: 40px; font-weight: 800; color: #0b2a5b; letter-spacing: .01em; line-height: 1.05; position: relative; padding-bottom: 10px; }
 .sl-title::after { content: ""; position: absolute; left: 0; bottom: 0; width: 120px; height: 5px; border-radius: 3px; background: #fbc02d; }
 .sl-title small { display: block; font-size: 18px; font-weight: 700; color: #1565c0; margin-top: 6px; letter-spacing: .04em; }
-.sl-logo { height: 70px; }
-.sl-body { flex: 1; padding: 10px 44px 34px; min-height: 0; }
-.sl-foot { position: absolute; left: 44px; right: 44px; bottom: 16px; display: flex; justify-content: space-between; font-size: 12px; color: #5b6b7f; }
+.sl-logo { display: none; } /* logo PLN, Danantara & PLN Mobile sudah ada di latar */
+.sl-body { flex: 1; padding: 8px 32px 50px; min-height: 0; }
+.sl-foot { display: none !important; position: absolute; left: 44px; right: 44px; bottom: 16px; display: flex; justify-content: space-between; font-size: 12px; color: #5b6b7f; }
 .sl-panel { background: #fff; border: 1px solid #d6e4f3; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 2px 8px rgba(11,42,91,.06); min-height: 0; }
 .sl-ph { background: linear-gradient(90deg, #0b2a5b, #1565c0); color: #fff; font-weight: 700; font-size: 15px; padding: 8px 14px; letter-spacing: .02em; }
 .sl-pb { padding: 10px 14px; flex: 1; min-height: 0; font-size: 14px; }
@@ -1129,6 +1129,6 @@ body[data-tab="keluhan"] #atas { display: none; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>window.DIL_VERSI = "202412-202609-5"; window.KELUHAN_VERSI = "20261203-2";</script>
-<script src="gerbang.js?v=20261207-3"></script>
+<script src="gerbang.js?v=20261207-4"></script>
 </body>
 </html>
