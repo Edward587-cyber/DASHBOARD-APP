@@ -224,5 +224,45 @@
     return parseTagihan(v).map((k) => ({ ...k, status_pembayaran: st[k.nomor_kontrak] || '' }));
   }
 
-  window.SUMBER = { bacaPelaksana, bacaTagihan };
+  // ---------- FSO Yantek: satu sheet (TANGGAL, IDPEL, NO AGENDA, NOMET LAMA, NOMET BARU, ...) ----------
+  // Jenis/fasa, tahun & merk meter lama diambil dari peta DIL (data/dil/pelanggan.enc, terenkripsi).
+  let PETA = null;
+  async function petaPelanggan() {
+    if (PETA) return PETA;
+    const j = await window.DASH_BUKA('data/dil/pelanggan.enc?v=' + (window.DIL_VERSI || '1'));
+    const idx = new Map(); let p = 0;
+    j.id.split(',').forEach((t, i) => { p += parseInt(t, 16); idx.set(p, i); });
+    PETA = { idx, jf: j.jf, th: j.th, mk: j.mk, merk: j.merk };
+    return PETA;
+  }
+  const KAT_JF = { K1: 'PASKA 1 PHASA', K3: 'PASKA 1 PHASA', R1: 'PRABAYAR 1 PHASA', R3: 'PRABAYAR 3 PHASA' };
+  async function bacaYantek(key, id) {
+    const [t, peta] = await Promise.all([titles(key, id), petaPelanggan()]);
+    const title = t.find((x) => /YANTEK/i.test(x)) || t[0];
+    const [all] = await batch(key, id, [q(title) + '!A1:H']);
+    const h = findHeader(all);
+    if (h < 0) throw new Error('kolom IDPEL tidak ditemukan di sheet ' + title);
+    const H = all[h].map(norm);
+    const iId = H.indexOf('IDPEL'), iTg = H.findIndex((x) => x.startsWith('TANGGAL') || x.startsWith('TGL'));
+    const data = all.slice(h + 1);
+    const dates = resolveDates(data.map((r) => (r || [])[iTg] ?? ''));
+    const rows = [];
+    data.forEach((r, i) => {
+      const idp = String((r || [])[iId] ?? '').replace(/\s/g, '');
+      if (!/^\d{6,}$/.test(idp)) return;
+      const k = peta.idx.get(Number(idp));
+      const jf = k == null ? '' : peta.jf.substr(k * 2, 2);
+      const tc = k == null ? '!' : peta.th[k];
+      const th = tc === '!' ? null : tc.charCodeAt(0) - 48 + 1950;
+      const tgl = dates[i] || '', bulan = tgl.slice(0, 7);
+      const ref = bulan ? +bulan.slice(0, 4) : new Date().getFullYear();
+      let us = th == null ? null : ref - th; if (us != null && us < 0) us = null;
+      rows.push({ kategori: KAT_JF[jf] || 'PRABAYAR 1 PHASA', jenis: 'Meter', idpel: idp, bulan: bulan || '', tanggal: tgl.length === 10 ? tgl : '',
+        tahun_meter: th, usia: us, cluster_usia: cluster(us), alasan: k == null ? 'GANTI METER YANTEK (IDPEL TIDAK ADA DI DIL)' : 'GANTI METER YANTEK (FSO)',
+        kelompok_alasan: 'Ganti meter Yantek (FSO)', merk_lama: k == null ? '-' : (peta.merk[peta.mk.charCodeAt(k) - 48] || '-'), pekerjaan: '', volume: 1 });
+    });
+    return { rows, rab: [{}] };
+  }
+
+  window.SUMBER = { bacaPelaksana, bacaTagihan, bacaYantek };
 })();

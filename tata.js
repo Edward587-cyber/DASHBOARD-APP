@@ -20,13 +20,13 @@
       listEl.replaceChildren();
       const kontrak = window.APP.kontrakTahun(th);
       const all = el('button'); all.type = 'button';
-      all.append(el('b', null, 'Semua kontrak ' + th), el('small', null, kontrak.length + ' kontrak'));
+      all.append(el('b', null, 'Semua kontrak ' + th), el('small', null, kontrak.filter((k) => k.sumber !== 'yantek').length + ' kontrak'));
       all.setAttribute('aria-pressed', String((p.k || 'SEMUA') === 'SEMUA'));
       all.addEventListener('click', () => dash.setParams({ k: 'SEMUA' }));
       listEl.append(all);
       kontrak.forEach((k) => {
         const b = el('button'); b.type = 'button';
-        b.append(el('b', null, k.nama), el('small', null, 'Lot ' + k.lot + ' · ' + k.spj + 'Pj'));
+        b.append(el('b', null, k.nama), el('small', null, k.sumber === 'yantek' ? 'Non-kontrak · ganti meter via FSO' : 'Lot ' + k.lot + ' · ' + k.spj + 'Pj'));
         b.setAttribute('aria-pressed', String(p.k === k.id));
         b.addEventListener('click', () => dash.setParams({ k: k.id }));
         listEl.append(b);

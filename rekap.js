@@ -22,11 +22,12 @@
     return t.split(' ')[0];
   };
   const semua = (c) => 'SEMUA-' + c.tahun;
-  const keys = (c) => [c.id, semua(c)];
+  // FSO Yantek bukan kontrak: tampil sendiri, tidak masuk gabungan 'Semua kontrak'
+  const keys = (c) => (c.sumber === 'yantek' ? [c.id] : [c.id, semua(c)]);
   const each = (ctx, fn) => ctx.list.forEach((c) => (ctx.src[c.id] || []).forEach((r) => fn(c, r)));
   const allKeys = (ctx) => {
     const ks = [];
-    ctx.list.forEach((c) => { ks.push(c.id); if (!ks.includes(semua(c))) ks.push(semua(c)); });
+    ctx.list.forEach((c) => { ks.push(c.id); if (c.sumber !== 'yantek' && !ks.includes(semua(c))) ks.push(semua(c)); });
     return ks;
   };
 
@@ -264,8 +265,8 @@
         const mulai = ym(c.tanggal_awal);
         const sebelum = mulai ? bul.filter((r) => r.kontraktor === cf.id && r.bulan && r.bulan < mulai && GANTI.includes(r.kategori)).reduce((s, r) => s + Number(r.jumlah), 0) : 0;
         const row = {
-          kontraktor: cf.id, tahun: cf.tahun, lot: c.nama_kontrak ? ((String(c.nama_kontrak).match(/LOT\s*(\d+)/i) || [])[1] || String(cf.lot || '')) : String(cf.lot || ''),
-          pelaksana: c.pelaksana || ('PT ' + cf.nama).toUpperCase(), nomor_kontrak: c.nomor_kontrak || '',
+          kontraktor: cf.id, tahun: cf.tahun, yantek: cf.sumber === 'yantek', lot: c.nama_kontrak ? ((String(c.nama_kontrak).match(/LOT\s*(\d+)/i) || [])[1] || String(cf.lot || '')) : String(cf.lot || ''),
+          pelaksana: cf.sumber === 'yantek' ? 'FSO YANTEK (NON-KONTRAK)' : c.pelaksana || ('PT ' + cf.nama).toUpperCase(), nomor_kontrak: c.nomor_kontrak || '',
           tanggal_awal: c.tanggal_awal || '', tanggal_akhir: c.tanggal_akhir || '', tanggal_akhir_awal: c.tanggal_akhir_awal || '', jumlah_amandemen: c.jumlah_amandemen || 0,
           nilai_kontrak: c.nilai_kontrak || 0, total_tagihan: c.total_tagihan || 0, tagihan_terakhir: c.tagihan_terakhir || '', status_pembayaran: c.status_pembayaran || '',
           target_1p: Number(rab.volume_1p || 0), target_3p: Number(rab.volume_3p || 0), target_kwh: Number(rab.target_kwh || 0),
@@ -283,7 +284,7 @@
       });
       const tahunList = Array.from(new Set(ctx.list.map((c) => c.tahun)));
       tahunList.forEach((th) => {
-        const rs = out.filter((r) => r.tahun === th);
+        const rs = out.filter((r) => r.tahun === th && !r.yantek);
         const sum = (f) => rs.reduce((s, r) => s + Number(r[f] || 0), 0);
         const all = { kontraktor: 'SEMUA-' + th, tahun: th, lot: '', pelaksana: 'TOTAL ' + rs.length + ' KONTRAK ' + th, nomor_kontrak: '', tanggal_awal: '', tanggal_akhir: '', tagihan_terakhir: '' };
         ['jumlah_amandemen', 'nilai_kontrak', 'total_tagihan', 'target_1p', 'target_3p', 'target_kwh', 'paska_1p', 'prabayar_1p', 'prabayar_3p', 'periksa', 'meter_box', 'box_combo', 'realisasi_rab', 'sebelum_spj', 'realisasi_1p', 'realisasi_kwh', 'selisih', 'nilai_rab_ppn', 'nilai_realisasi_ppn'].forEach((f) => { all[f] = sum(f); });

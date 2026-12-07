@@ -81,7 +81,7 @@
     const errors = [];
     const tasks = target.map(async (k) => {
       try {
-        const r = await window.SUMBER.bacaPelaksana(C.apiKey, k.spreadsheetId);
+        const r = k.sumber === 'yantek' ? await window.SUMBER.bacaYantek(C.apiKey, k.spreadsheetId) : await window.SUMBER.bacaPelaksana(C.apiKey, k.spreadsheetId);
         state.data['m_' + k.id] = r.rows;
         state.data['rab_' + k.id] = r.rab;
         state.loaded[k.id] = true;

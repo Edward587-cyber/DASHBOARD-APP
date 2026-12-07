@@ -78,7 +78,7 @@
   // dropdown kontrak di dalam tab (sinkron dengan menu samping)
   dash.draw('kontrak-dd', (sel) => {
     const k = dash.params().k || 'SEMUA';
-    const daftar = [['SEMUA', 'Semua kontrak ' + TH()], ...window.APP.kontrakTahun(TH()).map((c) => [c.id, 'Lot ' + c.lot + ' · ' + c.nama])];
+    const daftar = [['SEMUA', 'Semua kontrak ' + TH()], ...window.APP.kontrakTahun(TH()).map((c) => [c.id, c.sumber === 'yantek' ? c.nama + ' (non-kontrak)' : 'Lot ' + c.lot + ' · ' + c.nama])];
     sel.replaceChildren(...daftar.map(([v, t]) => new Option(t, v)));
     sel.value = daftar.some(([v]) => v === k) ? k : 'SEMUA';
     sel.onchange = () => dash.setParams({ k: sel.value });
@@ -456,7 +456,7 @@
       g.append('text').attr('text-anchor', 'middle').attr('dy', '-0.2em').attr('font-size', 22).attr('fill', 'var(--color-fg)').text(r.persen == null ? '—' : pf.format(p));
       g.append('text').attr('text-anchor', 'middle').attr('dy', '1.1em').attr('font-size', 11).attr('fill', 'var(--color-fg-muted)').attr('font-family', 'var(--font-anthropic-sans)').text(nf.format(r.realisasi_kwh) + ' / ' + nf.format(r.target_kwh));
       const nm = document.createElement('div'); nm.className = 'nm';
-      nm.textContent = isAll(r.kontraktor) ? 'Semua kontrak ' + r.tahun : 'Lot ' + r.lot + ' · ' + (cfgOf(r.kontraktor).nama || r.pelaksana);
+      nm.textContent = isAll(r.kontraktor) ? 'Semua kontrak ' + r.tahun : (r.yantek ? '' : 'Lot ' + r.lot + ' · ') + (cfgOf(r.kontraktor).nama || r.pelaksana);
       box.append(svgN, nm); el.append(box);
     });
   });
@@ -488,13 +488,13 @@
         svg.append('rect').attr('x', x0).attr('width', bw).attr('y', y(acc + v)).attr('height', Math.max(0, y(acc) - y(acc + v) - 1)).attr('rx', 2)
           .attr('fill', dash.colors[i]).attr('opacity', dim).style('cursor', 'pointer')
           .on('click', () => dash.setParams({ k: isAll(r.kontraktor) ? 'SEMUA' : r.kontraktor }))
-          .on('mousemove', (ev) => showTip(el, ev, 'Lot ' + r.lot + ' · ' + (cfgOf(r.kontraktor).nama || ''), [...KF.map(([ff, ll], j) => [dash.colors[j], 1, ll, nf.format(r[ff] || 0)]), [null, 1, 'Target RAB', nf.format(r.target_kwh)], [null, 1, 'Capaian', r.persen == null ? '—' : pf.format(r.persen)]]))
+          .on('mousemove', (ev) => showTip(el, ev, (r.yantek ? '' : 'Lot ' + r.lot + ' · ') + (cfgOf(r.kontraktor).nama || ''), [...KF.map(([ff, ll], j) => [dash.colors[j], 1, ll, nf.format(r[ff] || 0)]), [null, 1, 'Target RAB', nf.format(r.target_kwh)], [null, 1, 'Capaian', r.persen == null ? '—' : pf.format(r.persen)]]))
           .on('mouseleave', () => hideTip(el));
         acc += v;
       });
       if (r.target_kwh) svg.append('line').attr('x1', x0 - 8).attr('x2', x0 + bw + 8).attr('y1', y(r.target_kwh)).attr('y2', y(r.target_kwh)).attr('stroke', 'var(--color-fg)').attr('stroke-width', 2).attr('stroke-dasharray', '5 3');
       svg.append('text').attr('class', 'strong').attr('x', x0 + bw / 2).attr('y', y(Math.max(acc, r.target_kwh)) - 8).attr('text-anchor', 'middle').text(r.persen == null ? '' : pf.format(r.persen));
-      svg.append('text').attr('x', x0 + bw / 2).attr('y', H - 12).attr('text-anchor', 'middle').text('Lot ' + r.lot + ' · ' + (cfgOf(r.kontraktor).key || ''));
+      svg.append('text').attr('x', x0 + bw / 2).attr('y', H - 12).attr('text-anchor', 'middle').text(r.yantek ? 'FSO Yantek' : 'Lot ' + r.lot + ' · ' + (cfgOf(r.kontraktor).key || ''));
     });
   });
   // ---------- penyebab per umur & jenis ----------
@@ -633,7 +633,7 @@
     const rows = rowsOf('rekap_harian').filter((r) => Number(r.tahun) === TH() && r.tanggal >= v.dari && r.tanggal <= v.sampai);
     const cap = rowsOf('capaian');
     const data = daftar.map((c) => {
-      const o = { id: c.id, label: 'Lot ' + c.lot, nama: c.nama, target: Number((cap.find((x) => x.kontraktor === c.id) || {}).target_kwh || 0) };
+      const o = { id: c.id, label: c.sumber === 'yantek' ? 'Yantek' : 'Lot ' + c.lot, nama: c.sumber === 'yantek' ? 'FSO (non-kontrak)' : c.nama, target: Number((cap.find((x) => x.kontraktor === c.id) || {}).target_kwh || 0) };
       VKAT.forEach(([k]) => { o[k] = d3.sum(rows.filter((r) => r.kontraktor === c.id && r.kategori === k), (r) => r.jumlah); });
       o.total = d3.sum(VKAT, ([k]) => o[k]);
       return o;
