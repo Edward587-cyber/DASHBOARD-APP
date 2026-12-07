@@ -248,7 +248,7 @@
     const dates = resolveDates(data.map((r) => (r || [])[iTg] ?? ''));
     const rows = [];
     data.forEach((r, i) => {
-      const idp = String((r || [])[iId] ?? '').replace(/\s/g, '');
+      const idp = String((r || [])[iId] ?? '').replace(/[\s.-]/g, '');  // mis. 5472-0194-0295
       if (!/^\d{6,}$/.test(idp)) return;
       const k = peta.idx.get(Number(idp));
       const jf = k == null ? '' : peta.jf.substr(k * 2, 2);
