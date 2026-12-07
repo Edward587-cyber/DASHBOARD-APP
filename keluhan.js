@@ -439,7 +439,7 @@
   }
   function susun() {
     const G = gabungGanti(gabung(S.base, S.L));
-    GL.n = G.n; S.d = G.d; S.a = hitung(S.d); pasangPilihan();
+    GL.n = G.n; S.d = G.d; S.a = hitung(S.d); pasangPilihan(); isiPilihanUnduh();
   }
   async function segarkan() {
     let L = null;
@@ -452,6 +452,77 @@
     susun();
     return true;
   }
+
+  // ---------- unduh data detail (per laporan; lewat layanan Apps Script dengan kata sandi) ----------
+  const DL = { sibuk: false };
+  const dlEl = (id) => $('#kl-dl-' + id);
+  function isiPilihanUnduh() {
+    const sj = dlEl('jenis'), st = dlEl('th'), sb = dlEl('bln'), sk = dlEl('kat');
+    if (!sj || !S.d) return;
+    const isi = (sel, opsi) => { const lama = sel.value; sel.replaceChildren(...opsi.map(([v, t]) => new Option(t, v))); if (opsi.some(([v]) => v === lama)) sel.value = lama; };
+    isi(st, S.a.tahun.map((y) => [String(y), String(y)]));
+    const th = Number(st.value), jenis = sj.value;
+    const bln = Array.from(new Set(S.d.bulanan.filter((r) => r.tahun === th && cocokJenis(r, jenis)).map((r) => r.bulan))).sort((a, b) => a - b);
+    isi(sb, [['', 'Semua bulan']].concat(bln.map((b) => [String(b), BLN_PANJANG[b - 1]])));
+    const kat = d3.rollups(S.d.kategori.filter((r) => r.tahun === th && cocokJenis(r, jenis)), (v) => sum(v, 'laporan'), (r) => r.kategori).sort((a, b) => b[1] - a[1]);
+    isi(sk, [['semua', 'Semua kategori · ' + f0(sum(kat, (k) => k[1]))]].concat(kat.map(([k, n]) => [k, k + ' · ' + f0(n)])));
+  }
+  const infoDl = (t) => { const el = dlEl('info'); if (el) el.textContent = t; };
+  async function mintaDetail(aksi) {
+    const url = LIVE.info && LIVE.info.detail_url;
+    if (!url || !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) throw new Error('Layanan unduh belum aktif. Deploy web app di Apps Script rekap (lihat README), lalu jalankan pasang sekali lagi.');
+    const sandi = dlEl('sandi').value;
+    if (!sandi) { dlEl('sandi').focus(); throw new Error('Masukkan kata sandi data detail.'); }
+    const q = { aksi, sandi, jenis: dlEl('jenis').value, tahun: Number(dlEl('th').value) || '', bulan: Number(dlEl('bln').value) || '', kategori: dlEl('kat').value, batal: dlEl('batal').checked };
+    const res = await fetch(url, { method: 'POST', body: JSON.stringify(q) });           // text/plain: tanpa preflight
+    let j; try { j = await res.json(); } catch (e) { throw new Error('Layanan unduh tidak memberi jawaban yang benar (HTTP ' + res.status + '). Pastikan web app di-deploy dengan akses "Anyone".'); }
+    if (!j.ok) throw new Error(j.pesan || 'Gagal mengambil data.');
+    return j;
+  }
+  const ketPilihan = () => {
+    const kat = dlEl('kat').value, b = dlEl('bln').value;
+    return [JENIS_NAMA[dlEl('jenis').value], (b ? BLN_PANJANG[b - 1] + ' ' : '') + dlEl('th').value, kat === 'semua' ? 'semua kategori' : kat].join(' · ') + (dlEl('batal').checked ? ' · termasuk batal' : '');
+  };
+  async function jalankanDl(fn) {
+    if (DL.sibuk) return;
+    DL.sibuk = true; document.querySelectorAll('#kl-unduh button').forEach((x) => { x.disabled = true; });
+    infoDl('Mengambil data langsung dari spreadsheet… (bisa 20–40 detik)');
+    try { await fn(); } catch (e) { infoDl(e.message); } finally { DL.sibuk = false; document.querySelectorAll('#kl-unduh button').forEach((x) => { x.disabled = false; }); }
+  }
+  const jamKini = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const stempel = () => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()); };
+  const namaFileDl = (ext) => ['Laporan', dlEl('jenis').value === 'semua' ? 'Keluhan-Gangguan' : dlEl('jenis').value, dlEl('th').value + (dlEl('bln').value ? '-' + String(dlEl('bln').value).padStart(2, '0') : ''),
+    dlEl('kat').value === 'semua' ? 'semua-kategori' : dlEl('kat').value, 'diunduh-' + stempel()].join('_').replace(/[^A-Za-z0-9_-]+/g, '-') + '.' + ext;
+  const simpanBlob = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+  async function unduhDl(fmt) {
+    const j = await mintaDetail('data');
+    if (!j.jumlah) { infoDl('Tidak ada laporan untuk pilihan ini (' + ketPilihan() + ').'); return; }
+    if (fmt === 'csv') {
+      const esc = (v) => { const t = String(v ?? ''); return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+      const csv = [j.kolom].concat(j.baris).map((r) => r.map(esc).join(',')).join('\r\n');
+      simpanBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), namaFileDl('csv'));
+    } else {
+      if (!window.XLSX) { infoDl('Menyiapkan Excel…'); await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('Gagal memuat pustaka Excel')); document.head.append(sc); }); }
+      const ws = XLSX.utils.aoa_to_sheet([j.kolom].concat(j.baris));
+      ws['!cols'] = j.kolom.map((k) => ({ wch: /PERMASALAHAN|KETERANGAN PELAPOR/.test(k) ? 60 : /ALAMAT/.test(k) ? 30 : Math.max(10, Math.min(24, k.length + 2)) }));
+      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: j.baris.length, c: j.kolom.length - 1 } }) };
+      ws['!freeze'] = { xSplit: 0, ySplit: 1 };
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Detail');
+      const ket = XLSX.utils.aoa_to_sheet([['Keterangan unduhan'], [], ['Diunduh', new Date().toLocaleString('id-ID')], ['Pilihan', ketPilihan()], ['Jumlah baris', j.jumlah],
+        ['Sumber', 'Spreadsheet LAPORAN KELUHAN DAN GANGGUAN MEDIA (dibaca langsung saat diunduh)'], ['Kategori', 'Dikelompokkan otomatis dari teks permasalahan/keterangan pelapor (perkiraan)'], ['Perhatian', 'Berisi data pelanggan. Jangan disebarkan di luar keperluan dinas.']]);
+      ket['!cols'] = [{ wch: 14 }, { wch: 90 }];
+      XLSX.utils.book_append_sheet(wb, ket, 'Keterangan');
+      simpanBlob(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), namaFileDl('xlsx'));
+    }
+    infoDl(f0(j.jumlah) + ' baris diunduh (' + ketPilihan() + ') · data spreadsheet pukul ' + jamKini());
+  }
+  (() => {
+    ['jenis', 'th'].forEach((k) => dlEl(k)?.addEventListener('change', () => { isiPilihanUnduh(); infoDl('Tekan "Buka & hitung baris" untuk melihat jumlah baris.'); }));
+    ['bln', 'kat', 'batal'].forEach((k) => dlEl(k)?.addEventListener('change', () => infoDl('Tekan "Buka & hitung baris" untuk melihat jumlah baris.')));
+    dlEl('hitung')?.addEventListener('click', () => jalankanDl(async () => { const j = await mintaDetail('hitung'); infoDl(f0(j.jumlah) + ' baris siap diunduh (' + ketPilihan() + ') · data spreadsheet pukul ' + jamKini()); }));
+    document.querySelectorAll('#kl-unduh button[data-kl-fmt]').forEach((b) => b.addEventListener('click', () => jalankanDl(() => unduhDl(b.dataset.klFmt))));
+    dlEl('sandi')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') dlEl('hitung').click(); });
+  })();
 
   let tunda; window.addEventListener('resize', () => { clearTimeout(tunda); tunda = setTimeout(() => { const w = $('#keluhan')?.clientWidth || 0; if (w !== S.lebar) { S.lebar = w; gambarSemua(); } }, 150); });
 

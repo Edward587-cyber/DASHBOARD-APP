@@ -15,6 +15,8 @@
  *  - laporan yang sama (NO LAPORAN sama) hanya dihitung sekali;
  *  - baris yang tanggalnya tidak terbaca dicatat di sheet "catatan" dan diberitahukan di dashboard.
  *
+ * Unduh data detail dari dashboard (perlu kata sandi): lihat bagian "layanan unduh" di bawah.
+ *
  * Tahun baru (mis. 2027): taruh spreadsheet "LAPORAN KELUHAN DAN GANGGUAN MEDIA 2027" di folder yang sama.
  * Spreadsheet itu tersambung otomatis saat rekap berikutnya berjalan (ada perubahan di spreadsheet lain)
  * atau saat spreadsheet REKAP ini dibuka.
@@ -219,7 +221,8 @@ function rekapUlang() {
     ['diperbarui', Utilities.formatDate(new Date(), 'Asia/Jakarta', "yyyy-MM-dd'T'HH:mm:ss")],
     ['baris_tak_terbaca', String(h.baris_tak_terbaca)],
     ['tahun_sumber', sumber.map(function (s) { return s.tahun; }).join(',')],
-    ['sumber', sumber.map(function (s) { return s.nama; }).join(' | ')], ['versi', '3']];
+    ['sumber', sumber.map(function (s) { return s.nama; }).join(' | ')], ['versi', '4'],
+    ['detail_url', urlLayanan()]];
   info.getRange(1, 1, isi.length, 2).setNumberFormat('@').setValues(isi);
   info.setFrozenRows(1);
 }
@@ -248,4 +251,71 @@ function pasang() {
   try { ss.toast(pesan, 'Rekap keluhan', 10); } catch (e) { /* script berdiri sendiri */ }
 }
 
-if (typeof module !== 'undefined') module.exports = { hitungRekap: hitungRekap, kategori: kategori };   // untuk uji di Node
+// ---------------------------------------------------------------- layanan unduh data detail (dengan kata sandi)
+// Dashboard memanggil URL web app ini (Deploy > New deployment > Web app; Execute as: Me; Who has access: Anyone).
+// Kata sandi disimpan di Project Settings > Script properties dengan nama DETAIL_SANDI (tidak ada di kode / GitHub).
+// Data dibaca langsung dari spreadsheet sumber saat diminta, jadi selalu yang terbaru.
+function urlLayanan() { try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; } }
+function jsonOut(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function doGet() { return jsonOut({ ok: true, layanan: 'unduh detail keluhan & gangguan' }); }
+
+/** Saring baris detail. tabel seperti hitungRekap; q = {jenis, tahun, bulan, kategori, batal}. */
+function saringDetail(tabel, q) {
+  var kolom = [], ada = {}, isiBaris = [], lihat = { Keluhan: {}, Gangguan: {} };
+  tabel.forEach(function (t) {
+    if (q.jenis && q.jenis !== 'semua' && q.jenis !== t.jenis) return;
+    var v = t.nilai, hi = -1, h = [];
+    for (var i = 0; i < Math.min(v.length, 40) && hi < 0; i++) {
+      var hh = v[i].map(function (x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().toUpperCase(); });
+      if (KOLOM.no.some(function (n) { return hh.indexOf(n) >= 0; })) { hi = i; h = hh; }
+    }
+    if (hi < 0) return;
+    var c = function (daftar) { for (var i = 0; i < daftar.length; i++) { var j = h.indexOf(daftar[i]); if (j >= 0) return j; } return -1; };
+    var cNo = c(KOLOM.no), cSt = c(KOLOM.status), cTgl = c(KOLOM.tgl), cTx = c(KOLOM.teks[t.jenis]);
+    if (cTgl < 0) return;
+    var SAMA = { 'KETERANGAN PELAPOR': 'PERMASALAHAN / KETERANGAN PELAPOR', 'PERMASALAHAN PELAPOR': 'PERMASALAHAN / KETERANGAN PELAPOR',
+      'DURASI RESPONSE TIME': 'RESPONSE TIME', 'DURASI RECOVERY TIME': 'RECOVERY TIME', 'NOMOR LAPORAN': 'NO LAPORAN', 'TANGGAL LAPOR': 'TGL LAPOR' };
+    var judul = h.map(function (x, j) { return SAMA[x] || x || ('KOLOM ' + (j + 1)); });   // judul seragam huruf besar
+    judul.forEach(function (j) { if (!/^NO$/i.test(j) && !ada[j]) { ada[j] = 1; kolom.push(j); } });   // gabungan kolom semua tab
+    for (var r = hi + 1; r < v.length; r++) {
+      var row = v[r], no = String(row[cNo] == null ? '' : row[cNo]).trim().toUpperCase();
+      if (!no || !/\d/.test(no) || KOLOM.no.indexOf(no) >= 0 || lihat[t.jenis][no]) continue;
+      var d = tglLapor(row[cTgl]); if (!d) continue;
+      lihat[t.jenis][no] = 1;
+      if (q.tahun && d.y !== Number(q.tahun)) continue;
+      if (q.bulan && d.m !== Number(q.bulan)) continue;
+      if (!q.batal && cSt >= 0 && /Batal|Dibatal/i.test(String(row[cSt]))) continue;
+      var kt = kategori(cTx >= 0 ? row[cTx] : '');
+      if (q.kategori && q.kategori !== 'semua' && q.kategori !== kt[0]) continue;
+      // nilai per judul kolom agar keluhan & gangguan bisa disatukan walau urutan kolomnya beda
+      var isi = { JENIS: t.jenis, KATEGORI: kt[0], KELOMPOK: kt[1] };
+      judul.forEach(function (j, k) { isi[j] = row[k] == null ? '' : String(row[k]); });
+      isiBaris.push(isi);
+    }
+  });
+  var semua = ['JENIS', 'KATEGORI', 'KELOMPOK'].concat(kolom);
+  return { kolom: semua, baris: isiBaris.map(function (x) { return semua.map(function (j) { return x[j] != null ? x[j] : ''; }); }) };
+}
+
+function doPost(e) {
+  var q = {};
+  try { q = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return jsonOut({ ok: false, pesan: 'Permintaan tidak valid' }); }
+  var props = PropertiesService.getScriptProperties(), sandi = props.getProperty('DETAIL_SANDI'), cache = CacheService.getScriptCache();
+  if (!sandi) return jsonOut({ ok: false, pesan: 'Kata sandi data detail belum diatur (Script properties DETAIL_SANDI).' });
+  var salah = Number(cache.get('salah') || 0);
+  if (salah >= 5) return jsonOut({ ok: false, pesan: 'Terlalu banyak percobaan salah. Coba lagi 10 menit lagi.' });
+  if (String(q.sandi || '') !== sandi) { cache.put('salah', String(salah + 1), 600); Utilities.sleep(1500); return jsonOut({ ok: false, pesan: 'Kata sandi salah.' }); }
+  cache.remove('salah');
+  var tabel = [];
+  cariSumber().forEach(function (s) {
+    SpreadsheetApp.openById(s.id).getSheets().forEach(function (sh) {
+      var jenis = jenisTab(sh.getName());
+      if (jenis && sh.getLastRow() > 0) tabel.push({ tahun: s.tahun, jenis: jenis, nilai: sh.getDataRange().getDisplayValues() });
+    });
+  });
+  var hasil = saringDetail(tabel, q);
+  if (q.aksi === 'hitung') return jsonOut({ ok: true, jumlah: hasil.baris.length });
+  return jsonOut({ ok: true, jumlah: hasil.baris.length, kolom: hasil.kolom, baris: hasil.baris, dibuat: Utilities.formatDate(new Date(), 'Asia/Jakarta', "yyyy-MM-dd'T'HH:mm:ss") });
+}
+
+if (typeof module !== 'undefined') module.exports = { hitungRekap: hitungRekap, kategori: kategori, saringDetail: saringDetail };   // untuk uji di Node

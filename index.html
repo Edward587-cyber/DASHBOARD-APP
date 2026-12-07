@@ -518,6 +518,8 @@ body[data-tab="keluhan"] #atas { display: none; }
 #dash-root .kl-det summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--accent); }
 #dash-root .kl-det[open] summary { margin-bottom: 10px; }
 #dash-root details.rp-card.kl-det { display: block; }
+#dash-root .kl .kl-cek { flex-direction: row; align-items: center; gap: 8px; align-self: end; padding-bottom: 10px; text-transform: none; letter-spacing: 0; font-size: .9rem; color: var(--color-fg); cursor: pointer; }
+#dash-root .kl .kl-cek input { width: 18px; height: 18px; accent-color: var(--accent); }
 #dash-root .kl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 #dash-root .kl-meta .rp-cap { margin: 0; }
 #dash-root .kl-live { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700; white-space: nowrap; cursor: help; background: var(--color-hover); color: var(--color-fg-muted); border: 1px solid var(--color-border-line); }
@@ -1086,9 +1088,26 @@ body[data-tab="keluhan"] #atas { display: none; }
         <li><b>Penggantian meter</b> dari spreadsheet kontrak penggantian APP (sheet PASKA 1 PHASA, PRABAYAR 1/3 PHASA) menurut tanggal penggantian; bila kosong, tanggal input. "Karena rusak" = alasan berisi rusak, relay, keypad, LCD/display, terbakar, macet, buram, error dan sejenisnya; selebihnya program meter tua.</li>
         <li><b>Biaya jasa</b> = tarif RAB tiap kontrak untuk bongkar + pasang kWh meter, segel dan foto, belum PPN dan belum termasuk harga meter. Kontrak PFK geser meter tidak dihitung.</li>
         <li><b>Korelasi</b> dihitung antara laporan kWh meter tiap bulan dan jumlah meter yang sudah diganti sampai 2 bulan sebelumnya. Nilai mendekati −1 berarti makin banyak meter diganti, makin sedikit laporan.</li>
-        <li>Data diperbarui dengan tools/olah_keluhan.py (lihat README).</li>
+        <li>Laporan dibaca dari spreadsheet REKAP DASHBOARD KELUHAN yang dihitung ulang otomatis setiap spreadsheet keluhan/gangguan diubah; penggantian meter dari sheet kontraktor (2026) dan rekap tersimpan (kontrak lain). Lihat README.</li>
       </ul>
     </details>
+      <div class="rp-card wide" id="kl-unduh">
+      <div class="rp-ch"><h3>Unduh data detail</h3><p class="rp-cap">Per laporan (no laporan, pelapor, alamat, telepon, permasalahan, status, waktu lapor &amp; pulih, sumber lapor) beserta jenis masalahnya. Dibaca langsung dari spreadsheet saat diunduh, jadi selalu data terbaru. Berisi data pelanggan; perlu kata sandi.</p></div>
+      <div class="rp-dl">
+        <label>Kata sandi<input id="kl-dl-sandi" type="password" autocomplete="off" placeholder="Kata sandi data detail"></label>
+        <label>Kategori<select id="kl-dl-kat"></select></label>
+        <label>Jenis<select id="kl-dl-jenis"><option value="Keluhan">Keluhan</option><option value="Gangguan">Gangguan</option><option value="semua">Keluhan + gangguan</option></select></label>
+        <label>Tahun<select id="kl-dl-th"></select></label>
+        <label>Bulan<select id="kl-dl-bln"></select></label>
+        <label class="kl-cek"><input type="checkbox" id="kl-dl-batal"> Sertakan laporan batal</label>
+        <div class="rp-dl-act">
+          <button type="button" class="rp-btn" id="kl-dl-hitung">Buka &amp; hitung baris</button>
+          <button type="button" class="rp-btn primary" data-kl-fmt="xlsx">Unduh Excel</button>
+          <button type="button" class="rp-btn" data-kl-fmt="csv">Unduh CSV</button>
+        </div>
+      </div>
+      <p class="rp-cap" id="kl-dl-info" role="status">Masukkan kata sandi, lalu tekan "Buka &amp; hitung baris".</p>
+    </div>
   </section>
 
   <section class="rp-sec" id="catatan" data-tab="catatan">
@@ -1110,6 +1129,6 @@ body[data-tab="keluhan"] #atas { display: none; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>window.DIL_VERSI = "202412-202609-5"; window.KELUHAN_VERSI = "20261203-2";</script>
-<script src="gerbang.js?v=20261207-1"></script>
+<script src="gerbang.js?v=20261207-2"></script>
 </body>
 </html>

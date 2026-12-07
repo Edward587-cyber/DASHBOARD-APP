@@ -96,6 +96,12 @@ Pemasangan (sekali):
 4. Bagikan spreadsheet REKAP: "Siapa saja yang memiliki link" → Pelihat (spreadsheet sumber tidak perlu dibagikan).
 5. `atur-sandi.html` → bagian 4 (pengaturan) → tambahkan `"keluhanRekapId": "<ID spreadsheet REKAP>"` → unduh config.enc → unggah ke `data/`.
 
+**Unduh data detail** (kartu paling bawah menu): per laporan, dibaca langsung dari spreadsheet saat diunduh, dilindungi kata sandi di sisi Google. Pemasangan sekali di proyek Apps Script rekap:
+1. Project Settings (ikon roda gigi) → Script properties → Add: `DETAIL_SANDI` = kata sandi unduh yang diinginkan.
+2. Deploy → New deployment → jenis **Web app** → Execute as: **Me** → Who has access: **Anyone** → Deploy → izinkan.
+3. Jalankan `pasang` sekali lagi (URL layanan ditulis ke sheet `info`, dibaca dashboard otomatis).
+Setiap kali kode script diganti: Deploy → Manage deployments → edit (ikon pensil) → Version: **New version** → Deploy (URL tetap).
+
 Isian manual boleh di tab baru (nama tab memuat "Keluhan"/"Gangguan"), kolom dikenali dari judulnya (wajib NO LAPORAN & TGL LAPOR), tanggal boleh dd/mm/yyyy, dd-mm-yyyy, yyyy-mm-dd, "3 Des 2026" atau sel tanggal; baris yang tanggalnya tidak terbaca dicatat di sheet `catatan` dan ditampilkan sebagai peringatan di menu. Spreadsheet tahun baru di folder yang sama tersambung otomatis saat rekap berikutnya berjalan atau saat spreadsheet REKAP dibuka.
 
 Bagian penggantian kWh meter & biaya jasa: kontrak yang sheet-nya terbaca dashboard (daftar kontrak di pengaturan) dihitung **realtime** dari sheet kontraktor (tarif jasa dari RAB kontrak di rekap tersimpan); kontrak lain (mis. 2025) dari `data/keluhan/ringkasan.enc`. Membuat ulang: `python3 tools/olah_keluhan.py EIS_2025.xlsx EIS_2026.xlsx FOLDER_KONTRAK` → `data/keluhan/ringkasan.json`, lalu `atur-sandi.html` bagian 5 → **Buat file ringkasan.enc** → unggah ke `data/keluhan`. File `.json` jangan diunggah.
