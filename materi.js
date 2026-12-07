@@ -40,8 +40,12 @@
   try { M = Object.assign(bawaan(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { M = bawaan(); }
   ['lbkb', 'rkm', 'kontrak'].forEach((k) => { if (M[k] && M[k].kondisi == null) M[k].kondisi = KONDISI[k]; });
   // Ubah teks berisi {token} menjadi elemen; token dikenal = sorotan (pill), baris baru = paragraf baru.
-  const isiKondisi = (teks, nilai, kelas = 'pill') => String(teks || '').split(/\n/).filter((b) => b.trim()).map((baris) =>
-    h('p', {}, baris.split(/(\{[a-z_]+\})/g).map((bag) => { const m = /^\{([a-z_]+)\}$/.exec(bag); return m && m[1] in nilai ? h('span', { class: kelas }, nilai[m[1]]) : bag; })));
+  // {nama} yang dikenal = angka otomatis; {teks lain} = teks itu sendiri, tetap disorot (tebal + kotak).
+  const sorot = (teks, nilai = {}, kelas = 'pill') => String(teks || '').split(/(\{[^{}\n]+\})/g).filter((b) => b !== '').map((bag) => {
+    const m = /^\{([^{}\n]+)\}$/.exec(bag); if (!m) return bag;
+    const k = m[1].trim(); return h('span', { class: kelas }, k in nilai ? nilai[k] : k);
+  });
+  const isiKondisi = (teks, nilai, kelas = 'pill') => String(teks || '').split(/\n/).filter((b) => b.trim()).map((baris) => h('p', {}, sorot(baris, nilai, kelas)));
   const FOTO = {}; // foto hanya disimpan di memori halaman (tidak diunggah ke mana pun)
   if (!Array.isArray(M.fso.bulan) || M.fso.bulan.length !== 12) M.fso.bulan = BL.map(() => ({ total: '', via: '' }));
   if (M.fso.target == null) M.fso.target = 100;
@@ -90,7 +94,7 @@
   };
   const panel = (judul, isi, cls = '') => h('div', { class: 'sl-panel ' + cls }, h('div', { class: 'sl-ph' }, judul), h('div', { class: 'sl-pb' }, isi));
   const svgEl = (w, hh) => { const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); n.setAttribute('viewBox', `0 0 ${w} ${hh}`); n.setAttribute('width', w); n.setAttribute('height', hh); return n; };
-  const daftar = (txt) => h('ol', { class: 'sl-list' }, String(txt || '').split('\n').map((t) => t.trim()).filter(Boolean).map((t) => h('li', {}, t)));
+  const daftar = (txt) => h('ol', { class: 'sl-list' }, String(txt || '').split('\n').map((t) => t.trim()).filter(Boolean).map((t) => h('li', {}, sorot(t))));
 
   // batang horizontal berkelompok (per hari baca)
   function barH(rows, series, w, hh) {
@@ -179,6 +183,7 @@
   function sLbkb() {
     const L = M.lbkb;
     const sum = (a) => a.reduce((s, v) => s + (Number(v) || 0), 0);
+    ['macet', 'buram'].forEach((k) => { L[k].gt = L[k].to.map((t, i) => Math.max(0, (Number(t) || 0) - (Number(L[k].h1[i]) || 0))); });
     const ser = (o) => [{ n: 'TO = ' + sum(o.to), v: o.to, c: C.blue }, { n: 'Realisasi H+1 = ' + sum(o.h1), v: o.h1, c: C.red }, { n: 'Realisasi >H+1 = ' + sum(o.gt), v: o.gt, c: C.yellow }];
     const bi = BULAN.findIndex((b) => M.periode.toLowerCase().startsWith(b.toLowerCase()));
     const blnNama = (BULAN[bi] || M.periode).toUpperCase();
@@ -265,7 +270,7 @@
   function sDok() {
     const D = M.dok;
     const foto = FOTO.dok ? h('img', { class: 'dok-img', src: FOTO.dok, alt: 'Dokumentasi' }) : h('div', { class: 'dok-img kosong' }, 'Unggah foto kegiatan di form');
-    return slide(D.judul.toUpperCase(), h('div', { class: 'g-dok' }, foto, h('div', { class: 'dok-ket' }, h('p', {}, '“' + D.ket + '”'))), { sub: D.sub.toUpperCase() });
+    return slide(D.judul.toUpperCase(), h('div', { class: 'g-dok' }, foto, h('div', { class: 'dok-ket' }, h('p', {}, '“', ...sorot(D.ket), '”'))), { sub: D.sub.toUpperCase() });
   }
 
   // ---------- slide 5: kontrak murni ----------
@@ -312,17 +317,31 @@
     const sisip = (tok) => { const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a; ta.value = ta.value.slice(0, a) + '{' + tok + '}' + ta.value.slice(b); ta.focus(); ta.selectionStart = ta.selectionEnd = a + tok.length + 2; ta.dispatchEvent(new Event('input')); };
     const chips = h('div', { class: 'mtok' }, h('span', {}, 'Sisipkan angka otomatis:'), Object.entries(nilai).map(([k, v]) => h('button', { type: 'button', title: 'Sisipkan {' + k + '}', onclick: () => sisip(k) }, k.replace(/_/g, ' '), h('b', {}, v))));
     const reset = h('button', { type: 'button', class: 'rp-btn', onclick: () => { ta.value = KONDISI[kunci]; ta.dispatchEvent(new Event('input')); } }, 'Kembalikan teks bawaan');
-    return h('div', { class: 'mkond' }, fld(label, ta), chips, h('p', { class: 'mnote' }, 'Tulis bebas sesuai kondisi terbaru. Tulisan {nama} otomatis diganti angka terbaru dan ditebalkan di slide. Enter = paragraf baru.'), reset);
+    return h('div', { class: 'mkond' }, fld(label, ta), chips, h('p', { class: 'mnote' }, 'Tulis bebas sesuai kondisi terbaru. Tombol di atas menyisipkan {nama} yang otomatis berisi angka terbaru. Teks apa pun di dalam kurung kurawal juga disorot (tebal + kotak), mis. {November} atau {16}. Enter = paragraf baru.'), reset);
   }
 
   function form(id) {
     const box = h('div', { class: 'mform' });
     if (id === 'lbkb') {
       const L = M.lbkb;
-      ['macet', 'buram'].forEach((k) => box.append(h('h5', {}, 'LBKB ' + k + ' per hari baca'), grid(['Hari baca', 'TO', 'Realisasi H+1', 'Realisasi >H+1'], HB, (i, j) => L[k][['to', 'h1', 'gt'][j]][i], (i, j, v) => { L[k][['to', 'h1', 'gt'][j]][i] = num(v) ?? 0; })));
+      // Realisasi >H+1 dihitung otomatis = TO − Realisasi H+1
+      ['macet', 'buram'].forEach((k) => {
+        const D2 = L[k];
+        const sisa = (i) => Math.max(0, (Number(D2.to[i]) || 0) - (Number(D2.h1[i]) || 0));
+        HB.forEach((_, i) => { D2.gt[i] = sisa(i); });
+        const out = [];
+        const tbl = h('table', { class: 'mg' }, h('thead', {}, h('tr', {}, ['Hari baca', 'TO', 'Realisasi H+1', 'Realisasi >H+1 (otomatis)'].map((c) => h('th', {}, c)))),
+          h('tbody', {}, HB.map((hb, i) => {
+            const o = h('input', { value: sisa(i), readonly: '', tabindex: '-1', class: 'mauto', 'aria-label': 'Realisasi >H+1 hari baca ' + hb });
+            out[i] = o;
+            const ubah = (key) => (v) => { D2[key][i] = num(v) ?? 0; D2.gt[i] = sisa(i); o.value = D2.gt[i]; };
+            return h('tr', {}, h('th', {}, hb), h('td', {}, inp(D2.to[i], ubah('to'), { inputmode: 'numeric' })), h('td', {}, inp(D2.h1[i], ubah('h1'), { inputmode: 'numeric' })), h('td', {}, o));
+          })));
+        box.append(h('h5', {}, 'LBKB ' + k + ' per hari baca'), tbl);
+      });
       box.append(h('h5', {}, 'Rekap per bulan'), grid(['Bulan', 'Target', 'Macet', 'Buram'], BULAN, (i, j) => L.bulan[i][['target', 'macet', 'buram'][j]], (i, j, v) => { L.bulan[i][['target', 'macet', 'buram'][j]] = v === '' ? '' : num(v) ?? ''; }));
       box.append(editorKondisi(L, 'lbkb', nilaiLbkb, 'Kondisi'));
-      box.append(fld('Lesson learned (satu baris satu poin)', area(L.lesson, (v) => { L.lesson = v; })));
+      box.append(fld('Lesson learned (satu baris satu poin · {teks} = disorot)', area(L.lesson, (v) => { L.lesson = v; })));
     }
     if (id === 'rkm') {
       const R = M.rkm;
@@ -332,7 +351,7 @@
       box.append(h('p', { class: 'mnote' }, 'Kumulatif per bulan. Tombol di bawah mengisi realisasi dari perbandingan DIL (meter tua = target umur; rusak = selain itu) dan target bulanan secara proporsional.'), btn);
       box.append(grid(['Bulan', 'Target tua', 'Realisasi tua', 'Target rusak', 'Realisasi rusak'], BULAN, (i, j) => R.bulan[i][['tTua', 'rTua', 'tRusak', 'rRusak'][j]], (i, j, v) => { R.bulan[i][['tTua', 'rTua', 'tRusak', 'rRusak'][j]] = v === '' ? '' : num(v) ?? ''; }));
       box.append(editorKondisi(R, 'rkm', nilaiRkm, 'Kondisi'));
-      box.append(fld('Upaya (satu baris satu poin)', area(R.upaya, (v) => { R.upaya = v; })));
+      box.append(fld('Upaya (satu baris satu poin · {teks} = disorot)', area(R.upaya, (v) => { R.upaya = v; })));
     }
     if (id === 'fso') {
       const F = M.fso;
@@ -350,7 +369,7 @@
       box.append(fld('Target % penggunaan FSO (kosongkan bila tidak ada)', inp(F.target, (v) => { F.target = v === '' ? '' : num(v) ?? ''; }, { inputmode: 'decimal' })));
       const segar = () => { sinkronFso(); if (bi < 0) return; box.querySelectorAll('[data-fso-bi]').forEach((e) => { e.value = F.bulan[bi][e.dataset.fsoBi]; }); pcts[bi].textContent = pctCell(bi); simpan(); };
       box.querySelectorAll('.mrow input').forEach((e) => e.addEventListener('input', segar));
-      box.append(fld('Judul kendala', inp(F.kendalaJudul, (v) => { F.kendalaJudul = v; })), fld('Uraian kendala (satu baris satu poin)', area(F.kendala, (v) => { F.kendala = v; })));
+      box.append(fld('Judul kendala', inp(F.kendalaJudul, (v) => { F.kendalaJudul = v; })), fld('Uraian kendala (satu baris satu poin · {teks} = disorot)', area(F.kendala, (v) => { F.kendala = v; })));
     }
     if (id === 'dok') {
       const D = M.dok;
