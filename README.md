@@ -99,7 +99,8 @@ Pemasangan (sekali):
 **Unduh data detail** (kartu paling bawah menu): per laporan, dibaca langsung dari spreadsheet saat diunduh, dilindungi kata sandi di sisi Google. Pemasangan sekali di proyek Apps Script rekap:
 1. Project Settings (ikon roda gigi) → Script properties → Add: `DETAIL_SANDI` = kata sandi unduh yang diinginkan.
 2. Deploy → New deployment → jenis **Web app** → Execute as: **Me** → Who has access: **Anyone** → Deploy → izinkan.
-3. Jalankan `pasang` sekali lagi (URL layanan ditulis ke sheet `info`, dibaca dashboard otomatis).
+3. Salin **Web app URL** (berakhiran `/exec`) dari Deploy → Manage deployments → Script properties → Add: `DETAIL_URL` = URL itu.
+4. Jalankan `pasang` sekali lagi (URL layanan ditulis ke sheet `info`, dibaca dashboard otomatis).
 Setiap kali kode script diganti: Deploy → Manage deployments → edit (ikon pensil) → Version: **New version** → Deploy (URL tetap).
 
 Isian manual boleh di tab baru (nama tab memuat "Keluhan"/"Gangguan"), kolom dikenali dari judulnya (wajib NO LAPORAN & TGL LAPOR), tanggal boleh dd/mm/yyyy, dd-mm-yyyy, yyyy-mm-dd, "3 Des 2026" atau sel tanggal; baris yang tanggalnya tidak terbaca dicatat di sheet `catatan` dan ditampilkan sebagai peringatan di menu. Spreadsheet tahun baru di folder yang sama tersambung otomatis saat rekap berikutnya berjalan atau saat spreadsheet REKAP dibuka.

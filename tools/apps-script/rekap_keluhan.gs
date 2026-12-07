@@ -253,9 +253,16 @@ function pasang() {
 
 // ---------------------------------------------------------------- layanan unduh data detail (dengan kata sandi)
 // Dashboard memanggil URL web app ini (Deploy > New deployment > Web app; Execute as: Me; Who has access: Anyone).
-// Kata sandi disimpan di Project Settings > Script properties dengan nama DETAIL_SANDI (tidak ada di kode / GitHub).
+// Kata sandi disimpan di Project Settings > Script properties dengan nama DETAIL_SANDI (tidak ada di kode / GitHub),
+// alamat web app (/exec) di Script properties DETAIL_URL.
 // Data dibaca langsung dari spreadsheet sumber saat diminta, jadi selalu yang terbaru.
-function urlLayanan() { try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; } }
+// Alamat web app (berakhiran /exec). Bila dijalankan dari editor, Google memberi alamat uji /dev yang tidak bisa dipakai
+// dashboard, jadi alamat /exec diambil dari Script properties DETAIL_URL (salin dari Deploy > Manage deployments).
+function urlLayanan() {
+  var u = PropertiesService.getScriptProperties().getProperty('DETAIL_URL') || '';
+  if (/^https:\/\/script\.google\.com\/.+\/exec\/?$/.test(u.trim())) return u.trim();
+  try { var g = ScriptApp.getService().getUrl() || ''; return /\/exec\/?$/.test(g) ? g : ''; } catch (e) { return ''; }
+}
 function jsonOut(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function doGet() { return jsonOut({ ok: true, layanan: 'unduh detail keluhan & gangguan' }); }
 

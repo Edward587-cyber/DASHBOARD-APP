@@ -470,11 +470,14 @@
   const infoDl = (t) => { const el = dlEl('info'); if (el) el.textContent = t; };
   async function mintaDetail(aksi) {
     const url = LIVE.info && LIVE.info.detail_url;
-    if (!url || !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) throw new Error('Layanan unduh belum aktif. Deploy web app di Apps Script rekap (lihat README), lalu jalankan pasang sekali lagi.');
+    if (url && /\/dev\/?$/.test(url)) throw new Error('Alamat layanan unduh masih versi uji (/dev). Di Apps Script: salin Web app URL (berakhiran /exec) dari Deploy → Manage deployments, simpan di Script properties sebagai DETAIL_URL, lalu jalankan pasang sekali lagi.');
+    if (!url || !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) throw new Error('Layanan unduh belum aktif. Deploy web app di Apps Script rekap dan isi Script properties DETAIL_URL (lihat README), lalu jalankan pasang sekali lagi.');
     const sandi = dlEl('sandi').value;
     if (!sandi) { dlEl('sandi').focus(); throw new Error('Masukkan kata sandi data detail.'); }
     const q = { aksi, sandi, jenis: dlEl('jenis').value, tahun: Number(dlEl('th').value) || '', bulan: Number(dlEl('bln').value) || '', kategori: dlEl('kat').value, batal: dlEl('batal').checked };
-    const res = await fetch(url, { method: 'POST', body: JSON.stringify(q) });           // text/plain: tanpa preflight
+    let res;
+    try { res = await fetch(url, { method: 'POST', body: JSON.stringify(q) }); }          // text/plain: tanpa preflight
+    catch (e) { throw new Error('Layanan unduh tidak bisa dihubungi. Pastikan web app di-deploy dengan "Who has access: Anyone" dan alamatnya berakhiran /exec.'); }
     let j; try { j = await res.json(); } catch (e) { throw new Error('Layanan unduh tidak memberi jawaban yang benar (HTTP ' + res.status + '). Pastikan web app di-deploy dengan akses "Anyone".'); }
     if (!j.ok) throw new Error(j.pesan || 'Gagal mengambil data.');
     return j;
