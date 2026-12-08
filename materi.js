@@ -46,14 +46,67 @@
     const k = m[1].trim(); return h('span', { class: kelas }, k in nilai ? nilai[k] : k);
   });
   const isiKondisi = (teks, nilai, kelas = 'pill') => String(teks || '').split(/\n/).filter((b) => b.trim()).map((baris) => h('p', {}, sorot(baris, nilai, kelas)));
-  const FOTO = {}; // foto hanya disimpan di memori halaman (tidak diunggah ke mana pun)
+  let FOTO = M.foto && typeof M.foto === 'object' ? M.foto : {}; // foto ikut tersimpan (dikecilkan) bersama isian
+  delete M.foto;
   if (!Array.isArray(M.fso.bulan) || M.fso.bulan.length !== 12) M.fso.bulan = BL.map(() => ({ total: '', via: '' }));
   if (M.fso.target == null) M.fso.target = 100;
   const bulanIdx = () => BULAN.findIndex((b) => String(M.periode || '').toLowerCase().startsWith(b.toLowerCase()));
   // bulan periode laporan selalu mengikuti isian Total WO & Via FSO di atas
   const sinkronFso = () => { const i = bulanIdx(); if (i >= 0) M.fso.bulan[i] = { total: M.fso.totalWo, via: M.fso.viaFso }; };
   sinkronFso();
-  const simpan = () => { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) { /* abaikan */ } };
+  // Simpan lokal (cadangan cepat) + tandai ada perubahan yang belum disimpan ke server.
+  let belumServer = false;
+  const simpan = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, M, { foto: FOTO }))); } catch (e) { /* kuota penuh: abaikan */ } belumServer = true; statusServer(); };
+
+  // ---------- simpan ke server (file terenkripsi data/materi.enc di repo GitHub) ----------
+  const SRV = { repo: '', path: 'data/materi.enc', waktu: '', oleh: '', memuat: false, menyimpan: false, galat: '' };
+  const cfg = () => window.DASH_CONFIG || {};
+  const ghUrl = () => 'https://api.github.com/repos/' + (cfg().githubRepo || 'Edward587-cyber/DASHBOARD-APP') + '/contents/' + SRV.path;
+  const ghHead = (raw) => Object.assign({ Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, cfg().githubToken ? { Authorization: 'Bearer ' + cfg().githubToken } : {});
+  const jamTgl = (iso) => { try { return new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return iso; } };
+  function statusServer() {
+    const e = document.getElementById('mt-status'); if (!e) return;
+    e.className = 'mt-status ' + (SRV.galat ? 'err' : belumServer ? 'warn' : 'ok');
+    e.textContent = SRV.menyimpan ? 'Menyimpan ke server…' : SRV.memuat ? 'Memuat isian dari server…' : SRV.galat ? SRV.galat
+      : belumServer ? 'Ada perubahan yang belum disimpan — klik "Simpan ke server".'
+        : SRV.waktu ? 'Tersimpan di server · ' + jamTgl(SRV.waktu) : 'Belum ada isian tersimpan di server.';
+    const b = document.getElementById('mt-simpan'); if (b) b.disabled = SRV.menyimpan;
+  }
+  async function muatServer() {
+    SRV.memuat = true; SRV.galat = ''; statusServer();
+    try {
+      const r = await fetch(ghUrl() + '?ref=main&t=' + Date.now(), { headers: ghHead(true), cache: 'no-store' });
+      if (r.status === 404) { SRV.waktu = ''; return; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await window.DASH_BUKA_BYTES(new Uint8Array(await r.arrayBuffer()));
+      M = Object.assign(bawaan(), d.M || {});
+      FOTO = d.foto || {};
+      ['lbkb', 'rkm', 'kontrak'].forEach((k) => { if (M[k] && M[k].kondisi == null) M[k].kondisi = KONDISI[k]; });
+      SRV.waktu = d.disimpan || ''; belumServer = false;
+      try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, M, { foto: FOTO }))); } catch (e) { /* abaikan */ }
+      const per = document.getElementById('mt-periode'); if (per) per.value = M.periode;
+      bukaForm(); gambarSemua();
+    } catch (e) { SRV.galat = 'Gagal memuat isian dari server (' + e.message + '). Memakai isian di browser ini.'; }
+    finally { SRV.memuat = false; statusServer(); }
+  }
+  async function simpanServer() {
+    if (!cfg().githubToken) { SRV.galat = 'Token GitHub belum diatur — isi di halaman Atur kata sandi › Pengaturan (githubToken).'; statusServer(); return; }
+    SRV.menyimpan = true; SRV.galat = ''; statusServer();
+    try {
+      const waktu = new Date().toISOString();
+      const bytes = await window.DASH_KUNCI_DATA({ M, foto: FOTO, disimpan: waktu });
+      let b64 = ''; for (let i = 0; i < bytes.length; i += 0x8000) b64 += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      b64 = btoa(b64);
+      const sha = async () => { const r = await fetch(ghUrl() + '?ref=main&t=' + Date.now(), { headers: ghHead(false), cache: 'no-store' }); return r.ok ? (await r.json()).sha : undefined; };
+      const kirim = async (s) => fetch(ghUrl(), { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, ghHead(false)),
+        body: JSON.stringify({ message: 'Materi presentasi: simpan isian ' + (M.periode || ''), content: b64, branch: 'main', sha: s }) });
+      let r = await kirim(await sha());
+      if (r.status === 409 || r.status === 422) r = await kirim(await sha()); // ada simpanan lain di antaranya: pakai versi terbaru
+      if (!r.ok) { let m = 'HTTP ' + r.status; try { m = (await r.json()).message || m; } catch (e) { /* abaikan */ } throw new Error(m); }
+      SRV.waktu = waktu; belumServer = false;
+    } catch (e) { SRV.galat = 'Gagal menyimpan ke server: ' + e.message; }
+    finally { SRV.menyimpan = false; statusServer(); }
+  }
   const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
 
   // ---------- RKM dari DIL ----------
@@ -307,7 +360,9 @@
   const area = (val, on) => { const e = h('textarea', { rows: 4 }); e.value = val || ''; e.addEventListener('input', () => { on(e.value); simpan(); jadwal(); }); return e; };
   const fld = (label, el) => h('label', { class: 'mf' }, h('span', {}, label), el);
   const grid = (cols, rows, get, set) => h('table', { class: 'mg' }, h('thead', {}, h('tr', {}, cols.map((c) => h('th', {}, c)))), h('tbody', {}, rows.map((r, i) => h('tr', {}, h('th', {}, r), cols.slice(1).map((_, j) => h('td', {}, inp(get(i, j), (v) => set(i, j, v), { inputmode: 'numeric' })))))));
-  const fotoInput = (key) => { const e = h('input', { type: 'file', accept: 'image/*' }); e.addEventListener('change', () => { const f = e.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { FOTO[key] = rd.result; jadwal(); }; rd.readAsDataURL(f); }); return e; };
+  // Foto dikecilkan (maks. 1600 px, JPEG) agar ringan disimpan ke server.
+  const kecilkan = (url) => new Promise((ok) => { const im = new Image(); im.onload = () => { const s = Math.min(1, 1600 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.82)); }; im.onerror = () => ok(url); im.src = url; });
+  const fotoInput = (key) => { const e = h('input', { type: 'file', accept: 'image/*' }); e.addEventListener('change', () => { const f = e.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = async () => { FOTO[key] = await kecilkan(rd.result); simpan(); jadwal(); }; rd.readAsDataURL(f); }); return e; };
 
   // Editor teks kondisi: tombol token untuk menyisipkan angka otomatis + kembalikan ke bawaan.
   function editorKondisi(obj, kunci, nilaiFn, label) {
@@ -448,9 +503,12 @@
     const per = $('#mt-periode'); if (per) { per.value = M.periode; per.addEventListener('input', () => { M.periode = per.value; sinkronFso(); simpan(); jadwal(); if (pilih === 'fso') bukaForm(); }); }
     $('#mt-png')?.addEventListener('click', () => eksporPng().catch((e) => info('Gagal: ' + e.message)));
     $('#mt-pptx')?.addEventListener('click', () => eksporPptx().catch((e) => info('Gagal: ' + e.message)));
-    $('#mt-reset')?.addEventListener('click', () => { const p = M.periode; M = bawaan(); M.periode = p; simpan(); bukaForm(); gambarSemua(); info('Isian dikembalikan ke contoh bawaan.'); });
-    $('#mt-json')?.addEventListener('click', () => unduhUrl(URL.createObjectURL(new Blob([JSON.stringify(M, null, 2)], { type: 'application/json' })), 'isian_materi_' + M.periode.replace(/\s+/g, '_') + '.json'));
-    $('#mt-impor')?.addEventListener('change', (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { M = Object.assign(bawaan(), JSON.parse(t)); simpan(); bukaForm(); gambarSemua(); info('Isian dimuat dari file.'); }).catch(() => info('File isian tidak valid.')); });
+    $('#mt-reset')?.addEventListener('click', () => { const p = M.periode; M = bawaan(); M.periode = p; simpan(); bukaForm(); gambarSemua(); info('Isian dikembalikan ke contoh bawaan (belum disimpan ke server).'); });
+    $('#mt-simpan')?.addEventListener('click', simpanServer);
+    $('#mt-muat-srv')?.addEventListener('click', () => { if (!belumServer || confirm('Perubahan yang belum disimpan akan diganti isian dari server. Lanjutkan?')) muatServer(); });
+    window.addEventListener('beforeunload', (e) => { if (belumServer && !SRV.menyimpan) { e.preventDefault(); e.returnValue = ''; } });
+    $('#mt-json')?.addEventListener('click', () => unduhUrl(URL.createObjectURL(new Blob([JSON.stringify(Object.assign({}, M, { foto: FOTO }), null, 2)], { type: 'application/json' })), 'isian_materi_' + M.periode.replace(/\s+/g, '_') + '.json'));
+    $('#mt-impor')?.addEventListener('change', (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { const d = JSON.parse(t); FOTO = d.foto || FOTO; delete d.foto; M = Object.assign(bawaan(), d); simpan(); bukaForm(); gambarSemua(); info('Isian dimuat dari file.'); }).catch(() => info('File isian tidak valid.')); });
     // isi ulang dari DIL bila tabel masih kosong atau sebelumnya diisi dari DIL periode lain
     const perluIsi = (r) => !M.rkm.bulan.some((b) => b.rTua !== '') || (M.rkm.dariDil && r && M.rkm.dariDil !== r.periode_awal + '-' + r.periode_akhir);
     window.addEventListener('dil-siap', () => { if (perluIsi(window.DIL_RING) && rkmDariDil()) { simpan(); bukaForm(); gambarSemua(); } }, { once: true });
@@ -459,6 +517,8 @@
     dash.onData(() => { if (pilih === 'kontrak') jadwal(); });
     window.addEventListener('resize', jadwal);
     window.MATERI_GAMBAR = gambarSemua;
+    belumServer = false; statusServer();
+    muatServer(); // isian terakhir yang tersimpan di server selalu dipakai saat halaman dibuka
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mulai); else mulai();
 })();

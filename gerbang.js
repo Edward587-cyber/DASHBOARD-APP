@@ -6,7 +6,7 @@
 (() => {
   const SKRIP = [
     'sumber.js?v=20261207-6', 'app.js?v=20261207-5', 'rekap.js?v=20261207-5', 'gambar.js?v=20261207-5',
-    'tata.js?v=20261207-5', 'materi.js?v=20261207-1', 'peraturan.js?v=20261112-2', 'dil.js?v=20261207-7', 'keluhan.js?v=20261207-3',
+    'tata.js?v=20261207-5', 'materi.js?v=20261208-1', 'peraturan.js?v=20261112-2', 'dil.js?v=20261207-7', 'keluhan.js?v=20261207-3',
   ];
   const SIMPAN = 'dash-kunci';
   const te = new TextEncoder();
@@ -21,17 +21,28 @@
   let KUNCI = null;
   // Membuka file data terenkripsi (format 'DK01' | iv 12 byte | ciphertext gzip-JSON).
   async function bukaData(url) {
-    const buf = new Uint8Array(await fetch(url, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }));
+    return bukaBytes(new Uint8Array(await fetch(url, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })));
+  }
+  async function bukaBytes(buf) {
     if (String.fromCharCode(...buf.slice(0, 4)) !== 'DK01') throw new Error('Format file tidak dikenal');
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(4, 16) }, KUNCI, buf.slice(16));
     return JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   }
   window.DASH_BUKA = bukaData;
+  window.DASH_BUKA_BYTES = bukaBytes;
+  // Mengenkripsi objek menjadi file 'DK01' (dipakai untuk menyimpan isian materi ke repo).
+  window.DASH_KUNCI_DATA = async (obj) => {
+    const raw = new Uint8Array(await new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, KUNCI, raw));
+    const out = new Uint8Array(16 + ct.length); out.set(new TextEncoder().encode('DK01')); out.set(iv, 4); out.set(ct, 16);
+    return out;
+  };
 
   const muatSkrip = (src) => new Promise((ok, gagal) => { const s = document.createElement('script'); s.src = src; s.async = false; s.onload = ok; s.onerror = () => gagal(new Error('Gagal memuat ' + src)); document.body.append(s); });
 
   async function masuk(raw) {
-    KUNCI = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    KUNCI = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
     window.DASH_CONFIG = await bukaData('data/config.enc');
   }
   async function jalankan() {

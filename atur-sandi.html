@@ -80,6 +80,8 @@ code { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; p
   <section id="s-config" hidden>
     <h2>4. Pengaturan kontrak (opsional)</h2>
     <p>Untuk menambah kontrak baru (mis. tahun 2027), API key, atau ID spreadsheet. Ubah teks lalu buat file <code>config.enc</code> baru dan unggah ke folder <code>data</code> seperti langkah 2.</p>
+    <label>Token GitHub (untuk tombol "Simpan ke server" di Materi presentasi)<input id="gh-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <button type="button" class="btn sec" id="b-token">Masukkan token ke pengaturan</button>
     <textarea id="config" spellcheck="false" aria-label="Isi pengaturan (JSON)"></textarea>
     <button type="button" class="btn" id="b-config">Buat file config.enc</button>
     <p class="msg" id="m-config"></p>
@@ -164,6 +166,14 @@ code { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; p
     $('#langkah-ganti').hidden = false;
   });
 
+  $('#b-token').addEventListener('click', () => {
+    const m = $('#m-config'); const t = $('#gh-token').value.trim();
+    if (!/^(github_pat_|ghp_)/.test(t)) return pesan(m, 'Token tidak valid (harus diawali github_pat_ atau ghp_).', false);
+    let obj; try { obj = JSON.parse($('#config').value); } catch (e) { return pesan(m, 'Format pengaturan tidak valid.', false); }
+    obj.githubToken = t; obj.githubRepo = obj.githubRepo || 'Edward587-cyber/DASHBOARD-APP';
+    $('#config').value = JSON.stringify(obj, null, 2); $('#gh-token').value = '';
+    pesan(m, 'Token dimasukkan. Klik "Buat file config.enc" lalu unggah ke folder data.', true);
+  });
   $('#b-lihat').addEventListener('click', () => { const r = $('#rk'); r.textContent = pemulihan(K); r.hidden = false; });
 
   $('#b-config').addEventListener('click', async () => {

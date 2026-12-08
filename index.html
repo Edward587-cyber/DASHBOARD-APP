@@ -420,6 +420,10 @@ body { background: var(--color-bg); }
 #dash-root .mtok button { font: inherit; font-size: .78rem; display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
 #dash-root .mtok button:hover { border-color: var(--accent); background: var(--accent-soft); }
 #dash-root .mtok button b { font-family: var(--font-mono); color: var(--accent); }
+#dash-root .mt-save { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--color-border-line); }
+#dash-root .mt-save .rp-btn { width: 100%; justify-content: center; }
+#dash-root .mt-status { margin: 0; font-size: .82rem; font-weight: 600; line-height: 1.4; }
+#dash-root .mt-status.ok { color: var(--color-ok); } #dash-root .mt-status.warn { color: var(--color-warn); } #dash-root .mt-status.err { color: var(--color-bad); }
 #dash-root .pt-empty { color: var(--color-fg-muted); margin: 0; }
 @media (max-width: 640px) { #dash-root .pt-meta { display: none; } }
 #dash-root .pt-viewer { width: min(1200px, 96vw); height: 92vh; max-height: 92vh; padding: 0; border: 1px solid var(--color-border-line); border-radius: 14px; background: var(--color-panel); color: var(--color-fg); overflow: hidden; }
@@ -963,9 +967,14 @@ body[data-tab="keluhan"] #atas { display: none; }
           <button type="button" class="rp-btn primary" id="mt-pptx">Unduh PowerPoint</button>
           <button type="button" class="rp-btn" id="mt-png">Unduh slide ini (PNG)</button>
         </div>
-        <p class="rp-cap" id="mt-info">Isian tersimpan otomatis di browser ini.</p>
+        <p class="rp-cap" id="mt-info"></p>
+        <div class="mt-save">
+          <button type="button" class="rp-btn primary" id="mt-simpan">💾 Simpan ke server</button>
+          <p class="mt-status" id="mt-status" role="status" aria-live="polite"></p>
+        </div>
         <div class="mt-act small">
-          <button type="button" class="rp-btn" id="mt-json">Simpan isian (.json)</button>
+          <button type="button" class="rp-btn" id="mt-muat-srv">Muat ulang dari server</button>
+          <button type="button" class="rp-btn" id="mt-json">Unduh cadangan (.json)</button>
           <label class="rp-btn">Muat isian<input id="mt-impor" type="file" accept="application/json" hidden></label>
           <button type="button" class="rp-btn" id="mt-reset">Kembalikan contoh</button>
         </div>
@@ -1129,6 +1138,6 @@ body[data-tab="keluhan"] #atas { display: none; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>window.DIL_VERSI = "202412-202609-6"; window.KELUHAN_VERSI = "20261203-2";</script>
-<script src="gerbang.js?v=20261207-7"></script>
+<script src="gerbang.js?v=20261208-1"></script>
 </body>
 </html>
