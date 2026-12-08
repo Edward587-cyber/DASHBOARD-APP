@@ -421,15 +421,19 @@
     }
     if (id === 'fso') {
       const F = M.fso;
-      box.append(h('div', { class: 'mrow' }, fld('Total WO', inp(F.totalWo, (v) => { F.totalWo = num(v) || 0; })), fld('Ganti meter via FSO', inp(F.viaFso, (v) => { F.viaFso = num(v) || 0; })), fld('Ganti meter non FSO', inp(F.nonFso, (v) => { F.nonFso = num(v) || 0; })), fld('WWO belum ditindaklanjuti', inp(F.wwo, (v) => { F.wwo = num(v) || 0; }))));
+      box.append(h('div', { class: 'mrow' }, fld('Total WO', inp(F.totalWo, (v) => { F.totalWo = num(v) || 0; }, { 'data-fso-atas': 'totalWo' })), fld('Ganti meter via FSO', inp(F.viaFso, (v) => { F.viaFso = num(v) || 0; }, { 'data-fso-atas': 'viaFso' })), fld('Ganti meter non FSO', inp(F.nonFso, (v) => { F.nonFso = num(v) || 0; })), fld('WWO belum ditindaklanjuti', inp(F.wwo, (v) => { F.wwo = num(v) || 0; }))));
       const bi = bulanIdx();
-      box.append(h('h5', {}, 'Tren bulanan (isi setiap bulan)'), h('p', { class: 'mnote' }, 'Baris bulan periode laporan' + (bi >= 0 ? ' (' + BULAN[bi] + ')' : '') + ' otomatis mengikuti Total WO dan Via FSO di atas. Persentase dihitung otomatis.'));
+      box.append(h('h5', {}, 'Tren bulanan (isi setiap bulan)'), h('p', { class: 'mnote' }, 'Baris bulan periode laporan' + (bi >= 0 ? ' (' + BULAN[bi] + ')' : '') + ' terhubung dengan Total WO dan Via FSO di atas (ubah salah satu, keduanya ikut). Persentase dihitung otomatis.'));
       const pctCell = (i) => { const t = num(F.bulan[i].total), v = num(F.bulan[i].via); return t ? pf(v / t) : '—'; };
       const pcts = [];
       box.append(h('table', { class: 'mg' }, h('thead', {}, h('tr', {}, ['Bulan', 'Total WO', 'Via FSO', '% FSO'].map((c) => h('th', {}, c)))),
         h('tbody', {}, BULAN.map((b, i) => {
           const pc = h('td', { class: 'mpct' }, pctCell(i)); pcts[i] = pc;
-          const cell = (k) => h('td', {}, inp(F.bulan[i][k], (v) => { F.bulan[i][k] = v === '' ? '' : num(v) ?? ''; pc.textContent = pctCell(i); }, i === bi ? { inputmode: 'numeric', disabled: '', 'data-fso-bi': k } : { inputmode: 'numeric' }));
+          const cell = (k) => h('td', {}, inp(F.bulan[i][k], (v) => {
+            F.bulan[i][k] = v === '' ? '' : num(v) ?? ''; pc.textContent = pctCell(i);
+            // baris bulan periode laporan dua arah: ikut mengubah Total WO / Via FSO di atas
+            if (i === bi) { const atas = k === 'total' ? 'totalWo' : 'viaFso'; F[atas] = num(v) || 0; const e = box.querySelector('[data-fso-atas="' + atas + '"]'); if (e) e.value = F[atas]; }
+          }, i === bi ? { inputmode: 'numeric', 'data-fso-bi': k } : { inputmode: 'numeric' }));
           return h('tr', {}, h('th', {}, b), cell('total'), cell('via'), pc);
         }))));
       box.append(fld('Target % penggunaan FSO (kosongkan bila tidak ada)', inp(F.target, (v) => { F.target = v === '' ? '' : num(v) ?? ''; }, { inputmode: 'decimal' })));
