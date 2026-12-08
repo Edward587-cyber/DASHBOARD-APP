@@ -79,10 +79,21 @@
       if (r.status === 404) { SRV.waktu = ''; return; }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const d = await window.DASH_BUKA_BYTES(new Uint8Array(await r.arrayBuffer()));
+      // Isian lokal di browser ini disimpan sebagai cadangan sebelum diganti isian server.
+      let L = null;
+      try { const s = localStorage.getItem(KEY); if (s) { L = JSON.parse(s); localStorage.setItem(KEY + '-cadangan', s); } } catch (e) { /* abaikan */ }
       M = Object.assign(bawaan(), d.M || {});
       FOTO = d.foto || {};
       ['lbkb', 'rkm', 'kontrak'].forEach((k) => { if (M[k] && M[k].kondisi == null) M[k].kondisi = KONDISI[k]; });
-      SRV.waktu = d.disimpan || ''; belumServer = false;
+      // Sel bulanan yang kosong di server tapi terisi di browser ini tidak dibuang: digabung.
+      let gabung = 0;
+      const kosong = (v) => v === '' || v == null;
+      [['fso', 'bulan'], ['rkm', 'bulan'], ['lbkb', 'bulan']].forEach(([a, b]) => {
+        const S = M[a] && M[a][b], Lb = L && L[a] && L[a][b];
+        if (!Array.isArray(S) || !Array.isArray(Lb)) return;
+        S.forEach((row, i) => { const lr = Lb[i]; if (!row || !lr) return; Object.keys(lr).forEach((f) => { if (kosong(row[f]) && !kosong(lr[f])) { row[f] = lr[f]; gabung++; } }); });
+      });
+      SRV.waktu = d.disimpan || ''; belumServer = gabung > 0;
       try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, M, { foto: FOTO }))); } catch (e) { /* abaikan */ }
       const per = document.getElementById('mt-periode'); if (per) per.value = M.periode;
       bukaForm(); gambarSemua();
