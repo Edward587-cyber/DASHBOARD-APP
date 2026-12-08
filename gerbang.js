@@ -6,7 +6,7 @@
 (() => {
   const SKRIP = [
     'sumber.js?v=20261207-6', 'app.js?v=20261207-5', 'rekap.js?v=20261207-5', 'gambar.js?v=20261207-5',
-    'tata.js?v=20261207-5', 'materi.js?v=20261208-3', 'peraturan.js?v=20261112-2', 'dil.js?v=20261207-7', 'keluhan.js?v=20261207-3',
+    'tata.js?v=20261207-5', 'materi.js?v=20261208-4', 'peraturan.js?v=20261112-2', 'dil.js?v=20261207-7', 'keluhan.js?v=20261207-3',
   ];
   const SIMPAN = 'dash-kunci';
   const te = new TextEncoder();
