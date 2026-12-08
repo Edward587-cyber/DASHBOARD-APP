@@ -83,7 +83,7 @@ code { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; p
     <label>Token GitHub (untuk tombol "Simpan ke server" di Materi presentasi)<input id="gh-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
     <button type="button" class="btn sec" id="b-token">Masukkan token ke pengaturan</button>
     <textarea id="config" spellcheck="false" aria-label="Isi pengaturan (JSON)"></textarea>
-    <button type="button" class="btn" id="b-config">Buat file config.enc</button>
+    <button type="button" class="btn" id="b-config">Simpan pengaturan</button>
     <p class="msg" id="m-config"></p>
   </section>
 
@@ -172,7 +172,7 @@ code { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; p
     let obj; try { obj = JSON.parse($('#config').value); } catch (e) { return pesan(m, 'Format pengaturan tidak valid.', false); }
     obj.githubToken = t; obj.githubRepo = obj.githubRepo || 'Edward587-cyber/DASHBOARD-APP';
     $('#config').value = JSON.stringify(obj, null, 2); $('#gh-token').value = '';
-    pesan(m, 'Token dimasukkan. Klik "Buat file config.enc" lalu unggah ke folder data.', true);
+    pesan(m, 'Token dimasukkan. Klik "Simpan pengaturan" — langsung tersimpan ke GitHub.', true);
   });
   $('#b-lihat').addEventListener('click', () => { const r = $('#rk'); r.textContent = pemulihan(K); r.hidden = false; });
 
@@ -185,8 +185,21 @@ code { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; p
     const key = await crypto.subtle.importKey('raw', K, 'AES-GCM', false, ['encrypt']);
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, raw));
     const out = new Uint8Array(4 + 12 + ct.length); out.set(te.encode('DK01')); out.set(iv, 4); out.set(ct, 16);
+    // Ada token GitHub di pengaturan → simpan langsung ke repo; tanpa token → unduh file untuk diunggah manual.
+    if (obj.githubToken) {
+      pesan(m, 'Menyimpan ke GitHub…', true);
+      try {
+        const url = 'https://api.github.com/repos/' + (obj.githubRepo || 'Edward587-cyber/DASHBOARD-APP') + '/contents/data/config.enc';
+        const hd = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + obj.githubToken, 'X-GitHub-Api-Version': '2022-11-28' };
+        const cur = await fetch(url + '?ref=main&t=' + Date.now(), { headers: hd, cache: 'no-store' });
+        const sha = cur.ok ? (await cur.json()).sha : undefined;
+        let b64 = ''; for (let i = 0; i < out.length; i += 0x8000) b64 += String.fromCharCode(...out.subarray(i, i + 0x8000));
+        const r = await fetch(url, { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, hd), body: JSON.stringify({ message: 'Pengaturan dashboard diperbarui', content: btoa(b64), sha, branch: 'main' }) });
+        if (!r.ok) { let t = 'HTTP ' + r.status; try { t = (await r.json()).message || t; } catch (e) { /* abaikan */ } throw new Error(t); }
+        return pesan(m, 'Tersimpan langsung ke GitHub. Sekitar 1 menit lagi berlaku — keluar lalu masuk lagi ke dashboard.', true);
+      } catch (e) { pesan(m, 'Gagal menyimpan ke GitHub (' + e.message + '). File config.enc diunduh; unggah manual ke folder data.', false); }
+    } else pesan(m, 'File config.enc dibuat. Unggah ke folder data di GitHub (Upload files → Commit changes).', true);
     unduh('config.enc', out, 'application/octet-stream');
-    pesan(m, 'File config.enc dibuat. Unggah ke folder data di GitHub (Upload files → Commit changes).', true);
   });
   $('#b-keluhan').addEventListener('click', async () => {
     const m = $('#m-keluhan'), f = $('#f-keluhan').files[0];
