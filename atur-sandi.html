@@ -180,6 +180,14 @@ code { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; p
     const m = $('#m-config');
     let obj; try { obj = JSON.parse($('#config').value); } catch (e) { return pesan(m, 'Format tidak valid: ' + e.message, false); }
     if (!obj.apiKey || !Array.isArray(obj.kontraktor)) return pesan(m, 'Harus ada "apiKey" dan daftar "kontraktor".', false);
+    // Token yang ditempel tapi belum di-"Masukkan" tetap dipakai.
+    const tk = $('#gh-token').value.trim();
+    if (tk) {
+      if (!/^(github_pat_|ghp_)/.test(tk)) return pesan(m, 'Token tidak valid (harus diawali github_pat_ atau ghp_).', false);
+      obj.githubToken = tk; obj.githubRepo = obj.githubRepo || 'Edward587-cyber/DASHBOARD-APP';
+      $('#config').value = JSON.stringify(obj, null, 2); $('#gh-token').value = '';
+    }
+    if (!obj.githubToken) return pesan(m, 'Token GitHub belum ada. Tempel token (github_pat_…) di kolom "Token GitHub" di atas, lalu klik "Simpan pengaturan" lagi.', false);
     const raw = await new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const key = await crypto.subtle.importKey('raw', K, 'AES-GCM', false, ['encrypt']);
